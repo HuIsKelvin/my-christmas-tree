@@ -1,14 +1,17 @@
 :root {
   color-scheme: dark;
-  --color-night: #080f1b;
-  --color-deep: #050912;
-  --color-sky: #192c3d;
-  --color-cream: #f6e9d1;
-  --color-muted: #b8bec8;
-  --color-amber: #ffe0a3;
-  --color-button: #17202e;
-  --color-hover: #263145;
+  --color-night: #050712;
+  --color-indigo: #131b3c;
+  --color-cream: #fff2dc;
+  --color-muted: #b7bbcf;
+  --color-amber: #efcc8a;
+  --color-amber-hover: #ffe0a6;
+  --color-outline: #f2d39845;
+  --color-panel: #0b1024cc;
+  --color-ink: #201522;
+  --color-tail: #9faffd94;
+  --color-meteor: #fff4dc;
   --font-display: "Songti SC", "Noto Serif CJK SC", "Noto Serif SC", SimSun, serif;
   --font-body: system-ui, sans-serif;
-  --edge: clamp(1.25rem, 5vw, 5.5rem);
+  --edge: clamp(1.2rem, 4.2vw, 5.2rem);
 }

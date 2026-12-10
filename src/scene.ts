@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { makeSnow, makeTree } from './tree';
+import { makeTree } from './tree';
 import type { makeBloom } from './bloom';
 
 export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
@@ -17,38 +17,10 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
   const renderer = new THREE.WebGLRenderer({ canvas, context });
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera();
-  const { tree, star, glow } = makeTree();
-  const snowCount = car ? 360 : 900;
-  const snow = makeSnow(snowCount);
-  const key = new THREE.DirectionalLight('#ffe1ac', 1.9);
-  key.position.set(-3, 6, 5);
-  scene.add(key, new THREE.HemisphereLight('#bad6fa', '#605044', 1.5), tree, snow);
-
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(8, 8),
-    new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false,
-      vertexShader: `
-        varying vec2 vUv;
-        void main() {
-          vUv = uv;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }
-      `,
-      fragmentShader: `
-        varying vec2 vUv;
-        void main() {
-          float r = length(vUv - 0.5) * 2.0;
-          float haze = pow(max(0.0, 1.0 - r), 3.0);
-          float ember = exp(-90.0 * r * r);
-          gl_FragColor = vec4(mix(vec3(0.27, 0.39, 0.54), vec3(0.68, 0.46, 0.23), ember), haze * 0.65);
-        }
-      `,
-    }),
-  );
-  floor.rotation.x = -Math.PI / 2;
-  floor.renderOrder = -1;
-  scene.add(floor);
+  const { tree, glow, crown: crownPosition, setQuality } = makeTree(car);
+  const meteor = stage.querySelector<HTMLElement>('.meteor')!;
+  const ignite = document.querySelector<HTMLButtonElement>('#ignite')!;
+  scene.add(tree);
 
   canvas.hidden = true;
   canvas.tabIndex = 0;
@@ -66,6 +38,9 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
   let sampleStart = 0;
   let sampleFrames = 0;
   let pulse = -1;
+  let meteorStart = 5;
+  let meteorX = .9;
+  let meteorY = .11;
   let paused = reduceMotion.matches;
   let lost = false;
   let dirty = true;
@@ -79,12 +54,10 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
     const pixelRatio = Math.min(window.devicePixelRatio || 1, limit) * [1, .77, .57][quality];
     renderer.setPixelRatio(pixelRatio);
     renderer.setSize(width, height, false);
-    glow.uniforms.pixels.value = pixelRatio;
-    snow.material.uniforms.pixels.value = pixelRatio;
     bloom?.resize(width, height);
 
     const aspect = width / height;
-    const viewY = Math.max(7.5, 5.5 / aspect) / 2;
+    const viewY = Math.max(7.55, 5.7 / aspect) / 2;
     camera.left = -viewY * aspect;
     camera.right = viewY * aspect;
     camera.top = viewY;
@@ -93,7 +66,7 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
     camera.lookAt(0, 2.96, 0);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
-    starScreen.copy(star.position).project(camera);
+    starScreen.copy(crownPosition).project(camera);
     crown.style.left = `${(starScreen.x + 1) * 50}%`;
     crown.style.top = `${(1 - starScreen.y) * 50}%`;
     invalidate();
@@ -136,15 +109,26 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
       time += dt;
       if (!drag) tree.rotation.y += dt * .165;
     }
-    star.rotation.y = -tree.rotation.y;
     glow.uniforms.time.value = time;
-    snow.material.uniforms.time.value = time;
     if (pulse >= 0) {
       pulse += dt;
       glow.uniforms.wave.value = 6.5 - pulse * 3.3;
       if (pulse > 2.2) {
         pulse = -1;
         glow.uniforms.wave.value = -1;
+      }
+    }
+
+    const progress = (time - meteorStart) / 1.3;
+    if (!paused && progress >= 0 && progress < 1) {
+      meteor.style.opacity = String(Math.sin(progress * Math.PI) ** .85);
+      meteor.style.transform = `translate3d(${width * (meteorX - .32 * progress)}px, ${height * (meteorY + .30 * progress)}px, 0) rotate(-28deg)`;
+    } else {
+      if (meteor.style.opacity !== '0') meteor.style.opacity = '0';
+      if (progress >= 1) {
+        meteorStart += 11 + 8 * Math.random();
+        meteorX = .47 + .48 * Math.random();
+        meteorY = .06 + .15 * Math.random();
       }
     }
 
@@ -158,7 +142,7 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
         const fps = sampleFrames * 1000 / (now - sampleStart);
         if (fps < (car ? 24 : 38)) {
           quality++;
-          snow.geometry.setDrawRange(0, Math.floor(snowCount * (1 - quality * .3)));
+          setQuality(quality);
           bloom?.dispose();
           bloom = undefined;
           resize();
@@ -176,12 +160,13 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
     crown.hidden = !enabled;
     controls.hidden = !enabled;
     hint.hidden = !enabled;
+    ignite.hidden = !enabled;
     status.textContent = enabled ? '' : '3D 已暂停，正在显示静态画面。';
   }
 
   function setPaused(value: boolean) {
     paused = value;
-    motion.textContent = paused ? '播放' : '暂停';
+    motion.textContent = paused ? '继续播放' : '暂停动画';
     resetClock();
     invalidate();
   }
@@ -189,7 +174,7 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
   function setImmersive(value: boolean) {
     root.toggleAttribute('data-immersive', value);
     immersive.setAttribute('aria-pressed', String(value));
-    immersive.textContent = value ? '退出沉浸' : '沉浸';
+    immersive.textContent = value ? '退出沉浸' : '沉浸欣赏';
     if (value) root.requestFullscreen?.().catch(() => {});
     else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   }
@@ -224,7 +209,7 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
     tree.rotation.y += event.key === 'ArrowRight' ? .15 : -.15;
     invalidate();
   });
-  crown.addEventListener('click', () => {
+  function lightTree() {
     if (reduceMotion.matches) {
       glow.uniforms.wave.value = glow.uniforms.wave.value < 0 ? 6 : -1;
     } else {
@@ -232,7 +217,9 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
       if (paused) resetClock();
     }
     invalidate();
-  });
+  }
+  crown.addEventListener('click', lightTree);
+  ignite.addEventListener('click', lightTree);
   motion.addEventListener('click', () => setPaused(!paused));
   reduceMotion.addEventListener('change', event => setPaused(event.matches));
   immersive.addEventListener('click', () => setImmersive(!root.hasAttribute('data-immersive')));
