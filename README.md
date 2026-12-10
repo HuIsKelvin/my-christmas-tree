@@ -15,3 +15,5 @@
 运行 `npm run build` 执行类型检查并生成 `dist/`，用 `npm run preview` 验证构建结果。静态服务器需要将 `/car/` 解析至 `car/index.html`。
 
 车机验收需在停车状态下分别覆盖 Intel Atom 和 AMD Ryzen 机型。记录车型、系统版本、首屏、触控和连续运行 10 分钟的帧率。
+
+GitHub Pages 通过 GitHub Actions 构建并发布 `dist/`。仓库 Pages 的发布源设为 **GitHub Actions**，推送到 `main` 后自动部署。
