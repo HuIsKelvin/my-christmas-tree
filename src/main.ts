@@ -1,3 +1,5 @@
+import { setupSettings } from './settings';
+
 const stage = document.querySelector<HTMLElement>('.stage')!;
 const status = document.querySelector<HTMLElement>('.status')!;
 const canvas = document.createElement('canvas');
@@ -16,6 +18,5 @@ async function start() {
   }
 }
 
+setupSettings();
 start();
-
-export {};

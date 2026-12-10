@@ -107,9 +107,9 @@ footer {
   pointer-events: none;
 }
 
-.controls { margin-inline-start: auto; }
+#motion { margin-inline-start: auto; }
 
-button, .view-link {
+button, .view-link, .settings summary {
   display: inline-grid;
   place-items: center;
   min-height: 48px;
@@ -125,10 +125,86 @@ button, .view-link {
   pointer-events: auto;
 }
 
-#immersive {
+.top-actions {
   position: fixed;
+  z-index: 2;
   top: max(1.1rem, env(safe-area-inset-top));
   inset-inline-end: max(var(--edge), env(safe-area-inset-right));
+  display: flex;
+  align-items: flex-start;
+  gap: .55rem;
+}
+
+.settings summary { list-style: none; }
+.settings summary::-webkit-details-marker { display: none; }
+.settings[open] summary { border-color: var(--color-amber); }
+
+.settings-panel {
+  position: absolute;
+  inset-block-start: calc(100% + .65rem);
+  inset-inline-end: 0;
+  width: min(20rem, calc(100vw - var(--edge) * 2));
+  max-height: calc(100vh - 5.3rem);
+  max-height: calc(100dvh - 5.3rem);
+  overflow: auto;
+  padding: 1.15rem;
+  border: 1px solid var(--color-outline);
+  border-radius: 12px;
+  background: var(--color-panel-solid);
+  font-size: .9rem;
+}
+
+.speed-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: .5rem;
+}
+
+#speed-value {
+  color: var(--color-amber);
+  font-variant-numeric: tabular-nums;
+}
+
+#speed {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 36px;
+  margin: 0;
+  accent-color: var(--color-amber);
+}
+
+.music-row {
+  border-top: 1px solid var(--color-outline);
+  margin-top: .6rem;
+  padding-top: .9rem;
+}
+
+.music-row p { margin: 0; }
+
+#track-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-muted);
+  margin-top: .35rem;
+}
+
+.music-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem;
+  margin-top: .75rem;
+}
+
+.music-actions button {
+  min-height: 44px;
+  padding-inline: .7rem;
+}
+
+#music-status:not(:empty) {
+  color: var(--color-amber);
+  margin-top: .6rem;
 }
 
 .primary {
@@ -145,7 +221,7 @@ button, .view-link {
 }
 
 @media (hover: hover) {
-  .controls button:hover { border-color: var(--color-amber); }
+  .top-actions button:hover, .settings summary:hover, #motion:hover { border-color: var(--color-amber); }
   .primary:hover { background: var(--color-amber-hover); }
   .view-link:hover { color: var(--color-cream); }
 }
@@ -172,10 +248,12 @@ button, .view-link {
 [data-mode='car'] h1, [data-mode='car'] .hint, [data-mode='car'] .primary { display: none; }
 [data-mode='car'] .intro { top: max(3.4rem, env(safe-area-inset-top)); }
 [data-immersive] .masthead, [data-immersive] .intro,
-[data-immersive] .view-link, [data-immersive] #motion { display: none; }
+[data-immersive] .view-link, [data-immersive] .settings, [data-immersive] #motion { display: none; }
 
 @media (max-width: 760px) and (orientation: portrait) {
   .stage { inset: 29% 0 7%; }
+  .top-actions { gap: .35rem; }
+  .top-actions > button, .settings summary { padding-inline: .65rem; }
 
   .intro {
     inset-inline: 1rem;

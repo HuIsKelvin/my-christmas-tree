@@ -15,6 +15,30 @@
   </head>
   <body>
     <header class="masthead"><span class="brand-star" aria-hidden="true"></span>冬夜灯树</header>
+    <div class="top-actions">
+      <details class="settings" hidden>
+        <summary>设置</summary>
+        <div class="settings-panel">
+          <div class="speed-row">
+            <label for="speed">动效速度</label>
+            <output id="speed-value" for="speed">1×</output>
+            <input id="speed" type="range" min="0.25" max="2" step="0.25" value="1" disabled>
+          </div>
+          <div class="music-row">
+            <p class="setting-label">背景音乐</p>
+            <p id="track-title">铃儿响叮当</p>
+            <div class="music-actions">
+              <button id="play-music" type="button">播放音乐</button>
+              <button id="open-audio" type="button">选择本地音乐</button>
+            </div>
+            <input id="audio-file" type="file" accept="audio/*,.m4a,.mp3,.wav,.ogg,.aac,.flac" hidden>
+            <p id="music-status" role="status"></p>
+            <audio id="music" src="/jingle-bells.m4a" preload="none" loop></audio>
+          </div>
+        </div>
+      </details>
+      <button id="immersive" type="button" aria-pressed="false" hidden>沉浸欣赏</button>
+    </div>
     <main>
       <div class="stage" role="group" aria-label="圣诞树场景">
         <img class="poster" src="/tree.webp" alt="深蓝星空中由白、金、绿、红四色四芒星组成的圣诞树" fetchpriority="high">
@@ -30,10 +54,7 @@
     </main>
     <footer>
       <a class="view-link" href="/car/">车载视图</a>
-      <div class="controls" hidden>
-        <button id="motion" type="button">暂停动画</button>
-        <button id="immersive" type="button" aria-pressed="false">沉浸欣赏</button>
-      </div>
+      <button id="motion" type="button" hidden>暂停动画</button>
     </footer>
   </body>
 </html>

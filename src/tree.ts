@@ -2,10 +2,11 @@ import * as THREE from 'three';
 
 export function makeTree(car: boolean) {
   const tree = new THREE.Group();
-  const palette = ['#e8f2ff', '#ffca6b', '#54e8a5', '#ff666e'].map(hex => new THREE.Color(hex));
+  const palette = ['#e8f2ff', '#ffca6b', '#54e8a5', '#ff666e', '#fff1d2'].map(hex => new THREE.Color(hex));
   const centers: number[] = [];
   const tints: number[] = [];
   const details: number[] = [];
+  const spiralProgress: number[] = [];
   const crown = new THREE.Vector3(0, 6.12, 0);
 
   let seed = 5821;
@@ -14,13 +15,14 @@ export function makeTree(car: boolean) {
     return seed / 2 ** 32;
   };
 
-  function spark(x: number, y: number, z: number, size: number, hue: number, brightness: number) {
+  function spark(x: number, y: number, z: number, size: number, hue: number, brightness: number, spiral = -1) {
     centers.push(x, y, z);
     tints.push(...palette[hue].toArray());
     details.push(size, random(), brightness, (random() - .5) * .54);
+    spiralProgress.push(spiral);
   }
 
-  spark(crown.x, crown.y, crown.z, .8, 1, 1.25);
+  spark(crown.x, crown.y, crown.z, .77, 4, 1.22);
 
   const points = car ? 1200 : 1860;
   for (let i = 0; i < points; i++) {
@@ -33,17 +35,18 @@ export function makeTree(car: boolean) {
     const size = (i % 9 === 0 ? .17 + .17 * random() : .038 + .103 * random() ** 2) * (1 - .27 * t);
     spark(Math.cos(angle) * radius, .69 + t * 5.15, Math.sin(angle) * radius, size, hue, .44 + random() * .54);
   }
-  const coreCount = centers.length / 3;
-
-  const garland = car ? 260 : 390;
+  const garland = car ? 230 : 330;
   for (let i = 0; i < garland; i++) {
-    const t = i / garland;
-    const angle = t * Math.PI * 12.5 + .4;
-    const radius = (2.39 - t * 2.17) * (.97 + random() * .065);
-    spark(Math.cos(angle) * radius, .59 + t * 5.12 + random() * .045, Math.sin(angle) * radius,
-      .032 + .057 * random() ** 1.8, i % 5 === 0 ? 0 : 1, .68 + random() * .28);
+    const progress = (i + random() * .6) / garland;
+    spark(0, 0, 0, .029 + .035 * random() ** 2, i % 7 === 0 ? 1 : 4,
+      .45 + random() * .27, progress);
   }
-  const decorationCount = centers.length / 3;
+  const tailCount = 72;
+  for (let i = 0; i < tailCount; i++) {
+    const lag = i / (tailCount - 1);
+    spark(0, 0, 0, .085 - lag * .045, i < 10 ? 4 : 1, (1 - lag) ** 2 * .9, 2 + lag);
+  }
+  const coreCount = centers.length / 3;
 
   for (let i = 0; i < (car ? 110 : 200); i++) {
     const angle = random() * Math.PI * 2;
@@ -60,6 +63,7 @@ export function makeTree(car: boolean) {
   geometry.setAttribute('center', new THREE.InstancedBufferAttribute(new Float32Array(centers), 3));
   geometry.setAttribute('tint', new THREE.InstancedBufferAttribute(new Float32Array(tints), 3));
   geometry.setAttribute('detail', new THREE.InstancedBufferAttribute(new Float32Array(details), 4));
+  geometry.setAttribute('spiralProgress', new THREE.InstancedBufferAttribute(new Float32Array(spiralProgress), 1));
   geometry.instanceCount = centers.length / 3;
   const count = geometry.instanceCount;
 
@@ -69,17 +73,33 @@ export function makeTree(car: boolean) {
       uniform float time, wave;
       attribute vec3 center, tint;
       attribute vec4 detail;
+      attribute float spiralProgress;
       varying vec3 vTint;
       varying vec2 point;
-      varying float energy, crown;
+      varying float energy, crown, trail;
+
+      vec3 helix(float t) {
+        float angle = t * 18.85 + 0.4;
+        float radius = mix(0.24, 2.53, t) + 0.16 * sin(t * 3.14159);
+        return vec3(cos(angle) * radius, mix(5.77, 0.56, t), sin(angle) * radius);
+      }
+
       void main() {
         crown = step(0.7, detail.x);
-        float band = wave < 0.0 ? 0.0 : exp(-pow((center.y - wave) / 0.72, 2.0));
+        trail = step(2.0, spiralProgress);
+        float phase = mod(time * 0.15 + 0.24, 1.25);
+        float t = mix(spiralProgress, phase - (spiralProgress - 2.0) * 0.17, trail);
+        vec3 positionOnTree = spiralProgress < 0.0 ? center : helix(clamp(t, 0.0, 1.0));
+        float band = wave < 0.0 ? 0.0 : exp(-pow((positionOnTree.y - wave) / 0.72, 2.0));
         float twinkle = 0.76 + 0.24 * sin(time * (0.9 + 2.6 * detail.y) + detail.y * 91.0);
         energy = detail.z * twinkle + band * 0.72;
+        if (trail > 0.0) {
+          float fade = smoothstep(0.0, 0.04, t) * (1.0 - smoothstep(0.94, 1.0, t));
+          energy = detail.z * fade;
+        }
         vTint = tint;
         float a = detail.w * (1.0 - crown);
-        vec4 view = modelViewMatrix * vec4(center, 1.0);
+        vec4 view = modelViewMatrix * vec4(positionOnTree, 1.0);
         view.xy += (mat2(cos(a), sin(a), -sin(a), cos(a)) * position.xy) * detail.x;
         gl_Position = projectionMatrix * view;
         point = position.xy;
@@ -88,7 +108,7 @@ export function makeTree(car: boolean) {
     fragmentShader: `
       varying vec3 vTint;
       varying vec2 point;
-      varying float energy, crown;
+      varying float energy, crown, trail;
       void main() {
         vec2 q = abs(point);
         float axis = pow(q.x * 1.42, 0.48) + pow(q.y * 1.42, 0.48);
@@ -99,7 +119,11 @@ export function makeTree(car: boolean) {
         float core = exp(-18.0 * d) * 0.42;
         float facet = step(0.0, point.x * point.y) * 0.13 * crown;
         vec3 color = mix(vTint, vec3(1.0, 0.98, 0.94), 0.2 + core + facet);
-        gl_FragColor = vec4(color, (star + halo + core) * energy);
+        vec3 ivory = mix(vec3(1.0, 0.83, 0.62), vec3(1.0, 0.99, 0.94),
+          (1.0 - smoothstep(0.0, 0.72, d)) * (0.82 + facet));
+        color = mix(color, ivory, crown);
+        float light = mix(star + halo + core, exp(-9.0 * d * d) * falloff, trail);
+        gl_FragColor = vec4(color, light * energy);
       }
     `,
     transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
@@ -111,7 +135,7 @@ export function makeTree(car: boolean) {
   return {
     tree, glow, crown,
     setQuality: (quality: number) => {
-      geometry.instanceCount = [count, decorationCount, coreCount][quality];
+      geometry.instanceCount = [count, coreCount + Math.floor((count - coreCount) / 2), coreCount][quality];
     },
   };
 }

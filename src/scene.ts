@@ -7,10 +7,10 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
   const car = root.dataset.mode === 'car';
   const poster = stage.querySelector<HTMLImageElement>('.poster')!;
   const crown = stage.querySelector<HTMLButtonElement>('.star')!;
-  const controls = document.querySelector<HTMLElement>('.controls')!;
   const hint = document.querySelector<HTMLElement>('.hint')!;
   const status = document.querySelector<HTMLElement>('.status')!;
   const motion = document.querySelector<HTMLButtonElement>('#motion')!;
+  const speedInput = document.querySelector<HTMLInputElement>('#speed')!;
   const immersive = document.querySelector<HTMLButtonElement>('#immersive')!;
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -45,6 +45,7 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
   let meteorX = .9;
   let meteorY = .11;
   let paused = reduceMotion.matches;
+  let speed = speedInput.valueAsNumber;
   let lost = false;
   let dirty = true;
   let drag: { id: number; x: number; y: number } | undefined;
@@ -122,14 +123,15 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
       : now + interval;
     const dt = lastFrame ? Math.min((now - lastFrame) / 1000, .1) : 0;
     lastFrame = now;
+    const step = dt * speed;
 
     if (!paused) {
-      time += dt;
-      if (!drag) tree.rotation.y += dt * .165;
+      time += step;
+      if (!drag) tree.rotation.y += step * .165;
     }
     glow.uniforms.time.value = time;
     if (pulse >= 0) {
-      pulse += dt;
+      pulse += step;
       glow.uniforms.wave.value = 6.5 - pulse * 3.3;
       if (pulse > 2.2) {
         pulse = -1;
@@ -139,8 +141,9 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
 
     const progress = (time - meteorStart) / 1.3;
     if (!paused && progress >= 0 && progress < 1) {
+      const distance = Math.min(width * .46, height * .65);
       meteor.style.opacity = String(Math.sin(progress * Math.PI) ** .85);
-      meteor.style.transform = `translate3d(${width * (meteorX - .32 * progress)}px, ${height * (meteorY + .30 * progress)}px, 0) rotate(-28deg)`;
+      meteor.style.transform = `translate3d(${width * meteorX}px, ${height * meteorY}px, 0) rotate(-30deg) translateX(${-distance * progress}px)`;
     } else {
       if (meteor.style.opacity !== '0') meteor.style.opacity = '0';
       if (progress >= 1) {
@@ -176,7 +179,9 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
     canvas.hidden = !enabled;
     poster.hidden = enabled;
     crown.hidden = !enabled;
-    controls.hidden = !enabled;
+    motion.hidden = !enabled;
+    immersive.hidden = !enabled;
+    speedInput.disabled = !enabled;
     hint.hidden = !enabled;
     ignite.hidden = !enabled;
     status.textContent = enabled ? '' : '3D 已暂停，正在显示静态画面。';
@@ -242,6 +247,7 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
   }
   crown.addEventListener('click', lightTree);
   ignite.addEventListener('click', lightTree);
+  speedInput.addEventListener('input', () => { speed = speedInput.valueAsNumber; });
   motion.addEventListener('click', () => setPaused(!paused));
   reduceMotion.addEventListener('change', event => setPaused(event.matches));
   immersive.addEventListener('click', () => setImmersive(!root.hasAttribute('data-immersive')));
