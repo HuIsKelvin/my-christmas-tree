@@ -24,9 +24,12 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
 
   canvas.hidden = true;
   canvas.tabIndex = 0;
-  canvas.setAttribute('aria-label', '拖动或用左右方向键旋转树身');
+  canvas.setAttribute('aria-label', '左右拖动旋转，向下拖动俯视。也可使用方向键。');
   stage.prepend(canvas);
   const starScreen = new THREE.Vector3();
+  const viewCenter = 2.96;
+  const viewDistance = Math.hypot(2.08, 15);
+  let elevation = Math.atan2(2.08, 15);
 
   let width = 0;
   let height = 0;
@@ -44,7 +47,7 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
   let paused = reduceMotion.matches;
   let lost = false;
   let dirty = true;
-  let drag: { id: number; x: number } | undefined;
+  let drag: { id: number; x: number; y: number } | undefined;
   let bloom: ReturnType<typeof makeBloom> | undefined;
 
   function resize() {
@@ -62,13 +65,28 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
     camera.right = viewY * aspect;
     camera.top = viewY;
     camera.bottom = -viewY;
-    camera.position.set(0, 5.04, 15);
-    camera.lookAt(0, 2.96, 0);
     camera.updateProjectionMatrix();
+    updateView();
+    invalidate();
+  }
+
+  function updateView() {
+    camera.position.set(0, viewCenter + viewDistance * Math.sin(elevation), viewDistance * Math.cos(elevation));
+    // A fixed pitch keeps the camera upright at a vertical viewing angle.
+    camera.rotation.x = -elevation;
     camera.updateMatrixWorld();
     starScreen.copy(crownPosition).project(camera);
     crown.style.left = `${(starScreen.x + 1) * 50}%`;
     crown.style.top = `${(1 - starScreen.y) * 50}%`;
+  }
+
+  function rotateView(yaw: number, pitch: number) {
+    tree.rotation.y += yaw;
+    const nextElevation = THREE.MathUtils.clamp(elevation + pitch, 0, Math.PI / 2);
+    if (elevation !== nextElevation) {
+      elevation = nextElevation;
+      updateView();
+    }
     invalidate();
   }
 
@@ -187,14 +205,14 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
 
   canvas.addEventListener('pointerdown', event => {
     if (!event.isPrimary || event.button !== 0) return;
-    drag = { id: event.pointerId, x: event.clientX };
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
     canvas.setPointerCapture(event.pointerId);
   });
   canvas.addEventListener('pointermove', event => {
     if (!drag || drag.id !== event.pointerId) return;
-    tree.rotation.y += (event.clientX - drag.x) * .009;
+    rotateView((event.clientX - drag.x) * .009, (event.clientY - drag.y) * .007);
     drag.x = event.clientX;
-    invalidate();
+    drag.y = event.clientY;
   });
   canvas.addEventListener('lostpointercapture', event => {
     if (drag?.id === event.pointerId) {
@@ -204,10 +222,14 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
     }
   });
   canvas.addEventListener('keydown', event => {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    switch (event.key) {
+      case 'ArrowLeft': rotateView(-.15, 0); break;
+      case 'ArrowRight': rotateView(.15, 0); break;
+      case 'ArrowUp': rotateView(0, .15); break;
+      case 'ArrowDown': rotateView(0, -.15); break;
+      default: return;
+    }
     event.preventDefault();
-    tree.rotation.y += event.key === 'ArrowRight' ? .15 : -.15;
-    invalidate();
   });
   function lightTree() {
     if (reduceMotion.matches) {
