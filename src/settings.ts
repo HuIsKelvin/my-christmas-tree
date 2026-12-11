@@ -1,3 +1,9 @@
+import wish from './music/we-wish-you-a-merry-christmas.m4a?url&no-inline';
+import deck from './music/deck-the-halls.m4a?url&no-inline';
+import swing from './music/jingle-bells-swing.m4a?url&no-inline';
+
+const musicSources: Record<string, string> = { wish, deck, swing };
+
 export function setupSettings() {
   const details = document.querySelector<HTMLDetailsElement>('.settings')!;
   const summary = details.querySelector<HTMLElement>('summary')!;
@@ -7,10 +13,13 @@ export function setupSettings() {
   const playButton = document.querySelector<HTMLButtonElement>('#play-music')!;
   const upload = document.querySelector<HTMLButtonElement>('#open-audio')!;
   const fileInput = document.querySelector<HTMLInputElement>('#audio-file')!;
-  const track = document.querySelector<HTMLElement>('#track-title')!;
+  const tracks = document.querySelector<HTMLSelectElement>('#music-track')!;
+  const musicRow = document.querySelector<HTMLElement>('.music-row')!;
+  const fileName = document.querySelector<HTMLElement>('#track-title')!;
   const status = document.querySelector<HTMLElement>('#music-status')!;
 
   let objectUrl: string | undefined;
+  let autoplayPending = true;
   details.hidden = false;
   speed.addEventListener('input', () => {
     speedValue.value = `${speed.value}×`;
@@ -18,37 +27,79 @@ export function setupSettings() {
   });
   document.addEventListener('click', event => {
     if (details.open && event.target instanceof Node && !details.contains(event.target)) details.open = false;
+    retryAutoplay(event);
   });
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && details.open) {
       details.open = false;
       summary.focus();
+    } else if (event.key !== 'Escape') {
+      retryAutoplay(event);
     }
   });
+
+  // Assign the Vite asset URL only when the track is needed, keeping play() inside the user gesture.
+  function setSource(src: string) {
+    music.src = src;
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+    objectUrl = undefined;
+    fileName.hidden = true;
+    status.textContent = '';
+  }
 
   function syncPlayback() {
     playButton.textContent = music.paused ? '播放音乐' : '暂停音乐';
   }
 
   function showAudioError() {
+    autoplayPending = false;
     status.textContent = '无法播放这段音频，请试试 MP3、M4A 或 WAV 文件。';
     syncPlayback();
   }
 
   function play() {
+    if (!music.getAttribute('src')) setSource(musicSources[tracks.value]);
+    const source = music.src;
     status.textContent = '';
     music.play().catch((error: DOMException) => {
-      if (error.name !== 'AbortError') showAudioError();
+      if (music.src !== source || error.name === 'AbortError') return;
+      if (error.name === 'NotAllowedError') {
+        status.textContent = '点击「播放音乐」开始播放。';
+        syncPlayback();
+      } else {
+        showAudioError();
+      }
     });
   }
 
+  function tryAutoplay() {
+    if (autoplayPending && music.paused) play();
+  }
+
+  function retryAutoplay(event: Event) {
+    if (event.isTrusted && event.target instanceof Node && !musicRow.contains(event.target)) tryAutoplay();
+  }
+
+  window.addEventListener('load', () => requestAnimationFrame(tryAutoplay), { once: true });
+
+  tracks.addEventListener('change', () => {
+    autoplayPending = false;
+    setSource(musicSources[tracks.value]);
+    play();
+  });
   playButton.addEventListener('click', () => {
+    autoplayPending = false;
     if (music.paused) play();
     else music.pause();
   });
-  music.addEventListener('play', syncPlayback);
+  music.addEventListener('play', () => {
+    autoplayPending = false;
+    syncPlayback();
+  });
   music.addEventListener('pause', syncPlayback);
-  music.addEventListener('error', showAudioError);
+  music.addEventListener('error', () => {
+    if (music.error) showAudioError();
+  });
 
   upload.addEventListener('click', () => fileInput.click());
   fileInput.addEventListener('change', () => {
@@ -57,14 +108,15 @@ export function setupSettings() {
     if (!file) return;
 
     const resume = !music.paused;
+    autoplayPending = false;
     music.pause();
-    const previousUrl = objectUrl;
-    objectUrl = URL.createObjectURL(file);
-    music.src = objectUrl;
-    if (previousUrl) URL.revokeObjectURL(previousUrl);
-    track.textContent = file.name;
-    track.title = file.name;
-    status.textContent = '';
+    const url = URL.createObjectURL(file);
+    setSource(url);
+    objectUrl = url;
+    tracks.value = '';
+    fileName.textContent = file.name;
+    fileName.title = file.name;
+    fileName.hidden = false;
     if (resume) play();
   });
 }

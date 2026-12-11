@@ -7,7 +7,6 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
   const car = root.dataset.mode === 'car';
   const poster = stage.querySelector<HTMLImageElement>('.poster')!;
   const crown = stage.querySelector<HTMLButtonElement>('.star')!;
-  const hint = document.querySelector<HTMLElement>('.hint')!;
   const status = document.querySelector<HTMLElement>('.status')!;
   const motion = document.querySelector<HTMLButtonElement>('#motion')!;
   const speedInput = document.querySelector<HTMLInputElement>('#speed')!;
@@ -182,7 +181,6 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
     motion.hidden = !enabled;
     immersive.hidden = !enabled;
     speedInput.disabled = !enabled;
-    hint.hidden = !enabled;
     ignite.hidden = !enabled;
     status.textContent = enabled ? '' : '3D 已暂停，正在显示静态画面。';
   }
