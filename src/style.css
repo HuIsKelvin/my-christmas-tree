@@ -250,14 +250,17 @@ button, .view-link, .settings summary {
 [data-immersive] .masthead, [data-immersive] .intro,
 [data-immersive] .view-link, [data-immersive] .settings, [data-immersive] #motion { display: none; }
 
-@media (max-width: 760px) and (orientation: portrait) {
-  .stage { inset: 29% 0 7%; }
+@media (max-width: 900px) and (orientation: portrait) {
+  .stage {
+    inset: max(12.75rem, 23%, calc(env(safe-area-inset-top) + 10rem)) 0
+      max(4.75rem, calc(env(safe-area-inset-bottom) + 3.75rem));
+  }
   .top-actions { gap: .35rem; }
   .top-actions > button, .settings summary { padding-inline: .65rem; }
 
   .intro {
     inset-inline: 1rem;
-    top: max(5rem, env(safe-area-inset-top));
+    top: max(5rem, calc(env(safe-area-inset-top) + 3.8rem));
     text-align: center;
   }
 
@@ -279,7 +282,7 @@ button, .view-link, .settings summary {
 }
 
 @media (max-height: 650px) and (orientation: portrait) {
-  .intro { top: max(4.65rem, env(safe-area-inset-top)); }
+  .intro { top: max(4.65rem, calc(env(safe-area-inset-top) + 3.8rem)); }
   .intro .hint { display: none; }
-  .stage { inset-block-start: 33%; }
+  .stage { inset-block-start: max(10.75rem, calc(env(safe-area-inset-top) + 8.5rem)); }
 }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { makeTree } from './tree';
+import { makeTree, minSceneWidth } from './tree';
 import type { makeBloom } from './bloom';
 
 export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
@@ -17,10 +17,10 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
   const renderer = new THREE.WebGLRenderer({ canvas, context });
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera();
-  const { tree, glow, crown: crownPosition, setQuality } = makeTree(car);
+  const { tree, ring, glow, crown: crownPosition, setQuality } = makeTree(car);
   const meteor = stage.querySelector<HTMLElement>('.meteor')!;
   const ignite = document.querySelector<HTMLButtonElement>('#ignite')!;
-  scene.add(tree);
+  scene.add(tree, ring);
 
   canvas.hidden = true;
   canvas.tabIndex = 0;
@@ -28,8 +28,8 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
   stage.prepend(canvas);
   const starScreen = new THREE.Vector3();
   const viewCenter = 2.96;
-  const viewDistance = Math.hypot(2.08, 15);
-  let elevation = Math.atan2(2.08, 15);
+  const viewDistance = Math.hypot(3.2, 15);
+  let elevation = Math.atan2(3.2, 15);
 
   let width = 0;
   let height = 0;
@@ -61,7 +61,7 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
     bloom?.resize(width, height);
 
     const aspect = width / height;
-    const viewY = Math.max(7.55, 5.7 / aspect) / 2;
+    const viewY = Math.max(7.55, minSceneWidth / aspect) / 2;
     camera.left = -viewY * aspect;
     camera.right = viewY * aspect;
     camera.top = viewY;
@@ -140,7 +140,7 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
     }
 
     const progress = (time - meteorStart) / 1.3;
-    if (!paused && progress >= 0 && progress < 1) {
+    if (!reduceMotion.matches && progress >= 0 && progress < 1) {
       const distance = Math.min(width * .46, height * .65);
       meteor.style.opacity = String(Math.sin(progress * Math.PI) ** .85);
       meteor.style.transform = `translate3d(${width * meteorX}px, ${height * meteorY}px, 0) rotate(-30deg) translateX(${-distance * progress}px)`;
@@ -238,7 +238,7 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
   });
   function lightTree() {
     if (reduceMotion.matches) {
-      glow.uniforms.wave.value = glow.uniforms.wave.value < 0 ? 6 : -1;
+      glow.uniforms.lit.value = 1 - glow.uniforms.lit.value;
     } else {
       pulse = 0;
       if (paused) resetClock();
@@ -249,7 +249,12 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
   ignite.addEventListener('click', lightTree);
   speedInput.addEventListener('input', () => { speed = speedInput.valueAsNumber; });
   motion.addEventListener('click', () => setPaused(!paused));
-  reduceMotion.addEventListener('change', event => setPaused(event.matches));
+  reduceMotion.addEventListener('change', event => {
+    pulse = -1;
+    glow.uniforms.wave.value = -1;
+    glow.uniforms.lit.value = 0;
+    setPaused(event.matches);
+  });
   immersive.addEventListener('click', () => setImmersive(!root.hasAttribute('data-immersive')));
   document.addEventListener('fullscreenchange', () => {
     if (!document.fullscreenElement && root.hasAttribute('data-immersive')) setImmersive(false);

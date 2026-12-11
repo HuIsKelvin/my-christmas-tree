@@ -1,5 +1,9 @@
 import * as THREE from 'three';
 
+const ringRadius = 3.12;
+const ringHalo = .16;
+export const minSceneWidth = (ringRadius + ringHalo) * 2 + .54;
+
 export function makeTree(car: boolean) {
   const tree = new THREE.Group();
   const palette = ['#e8f2ff', '#ffca6b', '#54e8a5', '#ff666e', '#fff1d2'].map(hex => new THREE.Color(hex));
@@ -67,10 +71,12 @@ export function makeTree(car: boolean) {
   geometry.instanceCount = centers.length / 3;
   const count = geometry.instanceCount;
 
+  const wave = { value: -1 };
+  const lit = { value: 0 };
   const glow = new THREE.ShaderMaterial({
-    uniforms: { time: { value: 0 }, wave: { value: -1 } },
+    uniforms: { time: { value: 0 }, wave, lit },
     vertexShader: `
-      uniform float time, wave;
+      uniform float time, wave, lit;
       attribute vec3 center, tint;
       attribute vec4 detail;
       attribute float spiralProgress;
@@ -90,9 +96,10 @@ export function makeTree(car: boolean) {
         float phase = mod(time * 0.15 + 0.24, 1.25);
         float t = mix(spiralProgress, phase - (spiralProgress - 2.0) * 0.17, trail);
         vec3 positionOnTree = spiralProgress < 0.0 ? center : helix(clamp(t, 0.0, 1.0));
-        float band = wave < 0.0 ? 0.0 : exp(-pow((positionOnTree.y - wave) / 0.72, 2.0));
+        float offset = (positionOnTree.y - wave) / 0.72;
+        float band = wave <= -1.0 ? 0.0 : exp(-offset * offset);
         float twinkle = 0.76 + 0.24 * sin(time * (0.9 + 2.6 * detail.y) + detail.y * 91.0);
-        energy = detail.z * twinkle + band * 0.72;
+        energy = detail.z * (twinkle + lit * 0.24) + band * 0.72;
         if (trail > 0.0) {
           float fade = smoothstep(0.0, 0.04, t) * (1.0 - smoothstep(0.94, 1.0, t));
           energy = detail.z * fade;
@@ -132,8 +139,44 @@ export function makeTree(car: boolean) {
   mesh.frustumCulled = false;
   tree.add(mesh);
 
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(ringRadius - ringHalo, ringRadius + ringHalo, 96),
+    new THREE.ShaderMaterial({
+      uniforms: { wave, lit, radius: { value: ringRadius } },
+      vertexShader: `
+        varying vec2 ringPoint;
+        void main() {
+          ringPoint = position.xy;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float wave, lit, radius;
+        varying vec2 ringPoint;
+        void main() {
+          float r = length(ringPoint);
+          float edge = abs(r - radius);
+          float line = 1.0 - smoothstep(0.005, max(0.022, fwidth(r) * 0.75), edge);
+          float halo = 1.0 - smoothstep(0.008, 0.14, edge);
+
+          // The arc starts as the lower edge of the wave reaches the ring.
+          float sweep = clamp((0.8 - wave) / 1.5, 0.0, 1.0);
+          float angle = 1.8 + sweep * 6.28318;
+          float arc = smoothstep(0.7, 1.0, dot(ringPoint / r, vec2(cos(angle), sin(angle))));
+          float flash = arc * smoothstep(0.0, 0.22, sweep) * (1.0 - smoothstep(0.58, 1.0, sweep));
+          float light = line * (0.29 + lit * 0.18 + flash * 0.66)
+            + halo * (0.065 + lit * 0.035 + flash * 0.25);
+          gl_FragColor = vec4(1.0, 0.73 + flash * 0.19, 0.39 + flash * 0.34, light);
+        }
+      `,
+      side: THREE.DoubleSide, forceSinglePass: true,
+      transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+    }),
+  );
+  ring.rotation.x = -Math.PI / 2;
+
   return {
-    tree, glow, crown,
+    tree, ring, glow, crown,
     setQuality: (quality: number) => {
       geometry.instanceCount = [count, coreCount + Math.floor((count - coreCount) / 2), coreCount][quality];
     },
