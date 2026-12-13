@@ -13,6 +13,7 @@ export function mount(
   const motion = document.querySelector<HTMLButtonElement>('#motion')!;
   const speedInput = document.querySelector<HTMLInputElement>('#speed')!;
   const immersive = document.querySelector<HTMLButtonElement>('#immersive')!;
+  const toolbar = immersive.closest('footer')!;
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
   const renderer = new THREE.WebGLRenderer({ canvas, context });
@@ -46,6 +47,8 @@ export function mount(
   let lost = false;
   let dirty = true;
   const pointers: PointerEvent[] = [];
+  let tapStart: PointerEvent | undefined;
+  let exitTimer: number | undefined;
   let pinchDistance = 0;
   let bloom: ReturnType<typeof makeBloom> | undefined;
 
@@ -189,8 +192,17 @@ export function mount(
     invalidate();
   }
 
+  function showToolbar(hideAfter = 0) {
+    window.clearTimeout(exitTimer);
+    toolbar.hidden = false;
+    if (hideAfter) {
+      exitTimer = window.setTimeout(() => { toolbar.hidden = true; }, hideAfter);
+    }
+  }
+
   function setImmersive(value: boolean) {
     root.toggleAttribute('data-immersive', value);
+    showToolbar(value ? 5000 : 0);
     immersive.setAttribute('aria-pressed', String(value));
     immersive.textContent = value ? '退出沉浸' : '沉浸';
     if (value) root.requestFullscreen?.().catch(() => {});
@@ -211,6 +223,7 @@ export function mount(
   stage.addEventListener('pointerdown', event => {
     if (event.button !== 0 || pointers.length >= 2 || lost) return;
     pointers.push(event);
+    tapStart = pointers.length === 1 && root.hasAttribute('data-immersive') ? event : undefined;
     if (pointers.length === 2) {
       pinchDistance = Math.max(1, fingerDistance()) / camera.zoom;
       // A pinch starting on the crown should not also trigger its click.
@@ -226,6 +239,9 @@ export function mount(
     if (index < 0) return;
     const previous = pointers[index];
     pointers[index] = event;
+    if (tapStart && Math.hypot(event.clientX - tapStart.clientX, event.clientY - tapStart.clientY) > 6) {
+      tapStart = undefined;
+    }
     if (pointers.length === 2) {
       setZoom(fingerDistance() / pinchDistance);
     } else if (event.target !== crown) {
@@ -236,6 +252,8 @@ export function mount(
     const index = pointers.findIndex(p => p.pointerId === event.pointerId);
     if (index < 0) return;
     pointers.splice(index, 1);
+    if (tapStart && event.type === 'pointerup' && root.hasAttribute('data-immersive')) showToolbar(30000);
+    tapStart = undefined;
     if (!pointers.length) {
       sampleStart = 0;
       sampleFrames = 0;
@@ -292,6 +310,7 @@ export function mount(
 
   function stopFrame() {
     pointers.length = 0;
+    tapStart = undefined;
     cancelAnimationFrame(raf);
     raf = 0;
     resetClock();
