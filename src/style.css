@@ -1,5 +1,20 @@
 @import '../tokens.css';
 
+@font-face {
+  font-family: 'Cormorant Garamond';
+  src: url('/fonts/cormorant-garamond-latin-500-normal.woff2') format('woff2');
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Cormorant Garamond';
+  src: url('/fonts/cormorant-garamond-latin-500-italic.woff2') format('woff2');
+  font-weight: 500;
+  font-style: italic;
+  font-display: swap;
+}
+
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 
@@ -8,14 +23,14 @@ body {
   min-height: 100vh;
   min-height: 100dvh;
   overflow: hidden;
-  background: var(--color-night) url('/sky.webp') center / cover no-repeat;
+  background: var(--color-night);
   color: var(--color-cream);
   font-family: var(--font-body);
 }
 
 .stage {
   position: absolute;
-  inset: 3% 0 6% 11%;
+  inset: 4% 0 calc(var(--controls-bottom) + 3.5rem) 30%;
   overflow: hidden;
 }
 
@@ -40,17 +55,11 @@ body {
 
 .stage canvas:active { cursor: grabbing; }
 
-.meteor {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: clamp(5rem, 16vw, 13rem);
-  height: 2px;
-  border-radius: 100%;
-  background: linear-gradient(90deg, var(--color-meteor), var(--color-tail) 32%, transparent);
-  box-shadow: -8px 0 10px -1px var(--color-tail);
-  transform-origin: left center;
-  opacity: 0;
+.snow {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
 }
 
@@ -60,38 +69,75 @@ body {
 }
 
 .masthead {
-  top: max(1.55rem, env(safe-area-inset-top));
+  top: max(var(--bar-inset), env(safe-area-inset-top));
+  min-height: 44px;
   display: flex;
   align-items: center;
   gap: .7rem;
   color: var(--color-amber);
-  font: 600 clamp(1rem, 1.65vw, 1.4rem) var(--font-display);
+  font: 500 clamp(1rem, 1.5vw, 1.32rem) var(--font-display);
   letter-spacing: .12em;
   pointer-events: none;
 }
 
 .brand-star {
-  width: .9rem;
-  height: .9rem;
-  background: currentColor;
+  width: 1.2em;
+  height: 1.35em;
+  background: linear-gradient(45deg, #c08a41, #fff5cb 50%, #e3a74c);
   clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
 }
 
 .intro {
-  top: 36%;
+  top: 48%;
+  transform: translateY(-50%);
+  width: 35%;
+  text-align: center;
+  text-shadow: 0 1px 12px var(--color-night);
   pointer-events: none;
 }
 
 h1 {
   margin: 0;
-  font: 600 clamp(2.35rem, 4.4vw, 5.1rem) / 1.24 var(--font-display);
-  letter-spacing: .08em;
+  font: 500 min(7.8vw, 14vh, 9rem) / .98 'Cormorant Garamond', Georgia, serif;
+  letter-spacing: -.015em;
 }
 
+h1 em {
+  display: block;
+  font-size: .88em;
+  line-height: 1.1;
+  padding-bottom: .25rem;
+  letter-spacing: 0;
+  color: var(--color-amber);
+}
+
+.subtitle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1em;
+  margin: clamp(1.25rem, 3.6vh, 2.75rem) 0 0;
+  color: var(--color-amber);
+  font: 400 clamp(.85rem, 1.35vw, 1.45rem) / 1.6 var(--font-display);
+  letter-spacing: .28em;
+  white-space: nowrap;
+}
+
+.subtitle::before, .subtitle::after {
+  content: '';
+  width: 2.4em;
+  height: 1px;
+  background: linear-gradient(to right, transparent, currentColor);
+}
+
+.subtitle::after { transform: rotate(180deg); }
+
 .status {
-  margin: 1.15rem 0 0;
-  font-size: .9rem;
-  line-height: 1.55;
+  margin: 0 .75rem 0 .35rem;
+  padding-left: .85rem;
+  border-left: 1px solid var(--color-outline);
+  font-size: .8rem;
+  white-space: nowrap;
   color: var(--color-muted);
 }
 
@@ -99,57 +145,67 @@ h1 {
 
 footer {
   position: fixed;
-  inset-inline: max(var(--edge), env(safe-area-inset-left)) max(var(--edge), env(safe-area-inset-right));
-  bottom: max(1.4rem, env(safe-area-inset-bottom));
+  z-index: 2;
+  left: max(var(--edge), env(safe-area-inset-left));
+  bottom: var(--controls-bottom);
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  pointer-events: none;
+  padding: 4px;
+  border: 1px solid var(--color-outline);
+  border-radius: 999px;
+  background: var(--color-panel);
 }
 
-#motion { margin-inline-start: auto; }
-
-button, .view-link, .settings summary {
-  display: inline-grid;
-  place-items: center;
-  min-height: 48px;
-  padding: 0 1.05rem;
-  border: 1px solid var(--color-outline);
-  border-radius: 8px;
-  background: var(--color-panel);
+button, .settings summary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  min-height: 44px;
+  letter-spacing: .055em;
+  padding: 0 .9rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
   color: var(--color-cream);
-  font: 500 .875rem var(--font-body);
+  font: 400 .875rem var(--font-body);
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
   pointer-events: auto;
 }
 
-.top-actions {
-  position: fixed;
-  z-index: 2;
-  top: max(1.1rem, env(safe-area-inset-top));
-  inset-inline-end: max(var(--edge), env(safe-area-inset-right));
-  display: flex;
-  align-items: flex-start;
-  gap: .55rem;
+.settings summary::before, #immersive::before, #motion::before, .primary::before {
+  content: '';
+  width: 1.2rem;
+  height: 1.2rem;
+  background: var(--color-amber);
+  -webkit-mask: url('./icons.svg') calc(var(--icon, 0) * -1.2rem) 0 / 600% 100% no-repeat;
+  mask: url('./icons.svg') calc(var(--icon, 0) * -1.2rem) 0 / 600% 100% no-repeat;
 }
+
+#immersive { --icon: 1; }
+[data-immersive] #immersive { --icon: 2; }
+#motion { --icon: 3; }
+#motion[data-paused] { --icon: 4; }
+.primary::before { --icon: 5; background: currentColor; }
 
 .settings summary { list-style: none; }
 .settings summary::-webkit-details-marker { display: none; }
-.settings[open] summary { border-color: var(--color-amber); }
+.settings[open] summary { background: var(--color-outline); }
 
 .settings-panel {
   position: absolute;
-  inset-block-start: calc(100% + .65rem);
-  inset-inline-end: 0;
+  bottom: calc(100% + .65rem);
+  left: 0;
   width: min(20rem, calc(100vw - var(--edge) * 2));
-  max-height: calc(100vh - 5.3rem);
-  max-height: calc(100dvh - 5.3rem);
+  max-height: calc(100vh - var(--controls-bottom) - 5rem);
+  max-height: calc(100dvh - var(--controls-bottom) - 5rem);
   overflow: auto;
   padding: 1.15rem;
   border: 1px solid var(--color-outline);
-  border-radius: 12px;
+  border-radius: 20px;
+  box-shadow: 0 -.75rem 2rem var(--color-night);
   background: var(--color-panel-solid);
   font-size: .9rem;
 }
@@ -211,7 +267,8 @@ button, .view-link, .settings summary {
 }
 
 .music-actions button {
-  min-height: 44px;
+  flex: 1;
+  border: 1px solid var(--color-outline);
   padding-inline: .7rem;
 }
 
@@ -221,27 +278,19 @@ button, .view-link, .settings summary {
 }
 
 .primary {
-  margin-top: 1.35rem;
+  padding-inline: 1.15rem;
   background: var(--color-amber);
   color: var(--color-ink);
 }
 
-.view-link {
-  padding-inline: .15rem;
-  color: var(--color-muted);
-  border-color: transparent;
-  background: transparent;
-}
-
 @media (hover: hover) {
-  .top-actions button:hover, .settings summary:hover, #motion:hover { border-color: var(--color-amber); }
-  .primary:hover { background: var(--color-amber-hover); }
-  .view-link:hover { color: var(--color-cream); }
+  footer button:hover, .settings summary:hover { background: var(--color-outline); }
+  footer .primary:hover { background: var(--color-amber-hover); }
 }
 
 :focus-visible {
   outline: 2px solid var(--color-amber);
-  outline-offset: 4px;
+  outline-offset: 1px;
 }
 
 .star {
@@ -257,43 +306,55 @@ button, .view-link, .settings summary {
   touch-action: manipulation;
 }
 
-[data-mode='car'] .stage, [data-immersive] .stage { inset: 0; }
-[data-mode='car'] h1, [data-mode='car'] .primary { display: none; }
-[data-mode='car'] .intro { top: max(3.4rem, env(safe-area-inset-top)); }
 [data-immersive] .masthead, [data-immersive] .intro,
-[data-immersive] .view-link, [data-immersive] .settings, [data-immersive] #motion { display: none; }
+[data-immersive] footer > :not(#immersive) { display: none; }
 
-@media (max-width: 900px) and (orientation: portrait) {
+@media (max-width: 720px) and (orientation: landscape) {
+  .stage { bottom: calc(var(--controls-bottom) + 4.5rem); }
+}
+
+@media (orientation: portrait) {
+  :root { --bar-inset: 1rem; }
   .stage {
-    inset: max(12.75rem, 23%, calc(env(safe-area-inset-top) + 10rem)) 0
-      max(4.75rem, calc(env(safe-area-inset-bottom) + 3.75rem));
+    inset: max(11rem, 26%, calc(env(safe-area-inset-top) + 10rem)) 0
+      calc(var(--controls-bottom) + 5rem);
   }
-  .top-actions { gap: .35rem; }
-  .top-actions > button, .settings summary { padding-inline: .65rem; }
-
   .intro {
-    inset-inline: 1rem;
-    top: max(5rem, calc(env(safe-area-inset-top) + 3.8rem));
-    text-align: center;
+    transform: none;
+    inset-inline: 0;
+    width: auto;
+    top: max(5rem, 11%, calc(env(safe-area-inset-top) + 3.8rem));
   }
+  h1 { font-size: min(11.5vw, 8vh, 5rem); }
+  h1 em { display: inline; font-size: inherit; }
+  .subtitle { margin-top: .75rem; }
+}
 
-  h1 { font-size: clamp(1.65rem, 7vw, 2.4rem); }
-  h1 br { display: none; }
-  .primary {
-    margin-top: .75rem;
-    min-height: 44px;
-  }
-
-  [data-mode='car'] .intro { inset-inline-end: auto; }
+@media (orientation: landscape) {
+  body:has(.settings[open]) .intro { opacity: 0; }
 }
 
 @media (max-height: 560px) and (orientation: landscape) {
-  .intro { top: 30%; }
-  h1 { font-size: clamp(1.75rem, 5vw, 2.6rem); }
-  .primary { margin-top: .7rem; }
+  .intro { top: 46%; }
+  .subtitle { margin-top: .75rem; font-size: .8rem; }
+  .subtitle::before, .subtitle::after { display: none; }
+}
+
+@media (max-width: 720px) {
+  footer { border-radius: 1.5rem; }
+  footer > button, .settings summary {
+    flex-direction: column;
+    gap: .22rem;
+    padding: .4rem 0;
+    width: min(4.3rem, calc((100vw - 2 * var(--edge) - 10px - 4.5rem) / 3));
+    font-size: .75rem;
+    border-radius: 1.15rem;
+  }
+  footer .primary, [data-immersive] #immersive { width: 4.5rem; }
 }
 
 @media (max-height: 650px) and (orientation: portrait) {
-  .intro { top: max(4.65rem, calc(env(safe-area-inset-top) + 3.8rem)); }
-  .stage { inset-block-start: max(10.75rem, calc(env(safe-area-inset-top) + 8.5rem)); }
+  .stage { inset-block-start: max(10.75rem, 26%, calc(env(safe-area-inset-top) + 9.75rem)); }
 }
+
+[data-immersive] .stage { inset: 0; }

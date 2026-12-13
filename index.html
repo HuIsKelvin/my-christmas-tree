@@ -1,21 +1,27 @@
 <!doctype html>
-<html lang="zh-CN" data-mode="standard">
+<html lang="zh-CN">
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#050712">
+    <meta name="theme-color" content="#020307">
     <title>星光圣诞树</title>
-    <script>
-      if (/Tesla/i.test(navigator.userAgent) && !location.search.includes('standard')) {
-        location.replace('%BASE_URL%car/');
-      }
-    </script>
     <link rel="stylesheet" href="/src/style.css">
     <script type="module" src="/src/main.ts"></script>
   </head>
   <body>
     <header class="masthead"><span class="brand-star" aria-hidden="true"></span>星光圣诞树</header>
-    <div class="top-actions">
+    <main>
+      <div class="stage" role="group" aria-label="圣诞树场景">
+        <img class="poster" src="/tree.webp" alt="黑色夜空下由四色星光组成的圣诞树，顶端是一颗金色四芒星，树底围着一圈暖金细环" fetchpriority="high">
+        <button class="star" type="button" aria-label="点亮星冠" hidden></button>
+      </div>
+      <header class="intro">
+        <h1 lang="en"><em>Merry</em> Christmas</h1>
+        <p class="subtitle">把星光点缀成圣诞树</p>
+      </header>
+    </main>
+    <footer aria-label="场景控制">
+      <button id="ignite" class="primary" type="button" hidden>点亮星树</button>
       <details class="settings" hidden>
         <summary>设置</summary>
         <div class="settings-panel">
@@ -43,23 +49,9 @@
           </div>
         </div>
       </details>
-      <button id="immersive" type="button" aria-pressed="false" hidden>沉浸欣赏</button>
-    </div>
-    <main>
-      <div class="stage" role="group" aria-label="圣诞树场景">
-        <img class="poster" src="/tree.webp" alt="深蓝星空中由四色四芒星组成的圣诞树，树底围着一圈暖金细环" fetchpriority="high">
-        <div class="meteor" aria-hidden="true"></div>
-        <button class="star" type="button" aria-label="点亮星冠" hidden></button>
-      </div>
-      <header class="intro">
-        <h1>把星光<br>点缀成圣诞树</h1>
-        <button id="ignite" class="primary" type="button" hidden>点亮星树</button>
-        <p class="status" role="status"></p>
-      </header>
-    </main>
-    <footer>
-      <a class="view-link" href="%BASE_URL%car/">车载视图</a>
-      <button id="motion" type="button" hidden>暂停动画</button>
+      <button id="immersive" type="button" aria-pressed="false" hidden>沉浸</button>
+      <button id="motion" type="button" hidden>暂停</button>
+      <p class="status" role="status"></p>
     </footer>
   </body>
 </html>

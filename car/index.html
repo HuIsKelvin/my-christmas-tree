@@ -1,60 +1,9 @@
 <!doctype html>
-<html lang="zh-CN" data-mode="car">
+<html lang="zh-CN">
   <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="theme-color" content="#050712">
-    <title>星光圣诞树 · 车载</title>
-    <link rel="stylesheet" href="/src/style.css">
-    <script type="module" src="/src/main.ts"></script>
+    <title>星光圣诞树</title>
+    <script>location.replace('%BASE_URL%' + location.search + location.hash)</script>
   </head>
-  <body>
-    <header class="masthead"><span class="brand-star" aria-hidden="true"></span>星光圣诞树</header>
-    <div class="top-actions">
-      <details class="settings" hidden>
-        <summary>设置</summary>
-        <div class="settings-panel">
-          <div class="speed-row">
-            <label for="speed">动效速度</label>
-            <output id="speed-value" for="speed">1×</output>
-            <input id="speed" type="range" min="0.25" max="2" step="0.25" value="1" disabled>
-          </div>
-          <div class="music-row">
-            <label for="music-track">背景音乐</label>
-            <select id="music-track">
-              <option value="wish" selected>We Wish You a Merry Christmas</option>
-              <option value="deck">Deck the Halls</option>
-              <option value="swing">Jingle Bells · 摇摆版</option>
-              <option value="" hidden disabled>本地音乐</option>
-            </select>
-            <p id="track-title" hidden></p>
-            <div class="music-actions">
-              <button id="play-music" type="button">播放音乐</button>
-              <button id="open-audio" type="button">选择本地音乐</button>
-            </div>
-            <input id="audio-file" type="file" accept="audio/*,.m4a,.mp3,.wav,.ogg,.aac,.flac" hidden>
-            <p id="music-status" role="status"></p>
-            <audio id="music" preload="none" loop></audio>
-          </div>
-        </div>
-      </details>
-      <button id="immersive" type="button" aria-pressed="false" hidden>沉浸欣赏</button>
-    </div>
-    <main>
-      <div class="stage" role="group" aria-label="圣诞树场景">
-        <img class="poster" src="/tree.webp" alt="深蓝星空中由四色四芒星组成的圣诞树，树底围着一圈暖金细环" fetchpriority="high">
-        <div class="meteor" aria-hidden="true"></div>
-        <button class="star" type="button" aria-label="点亮星冠" hidden></button>
-      </div>
-      <header class="intro">
-        <h1>把星光<br>点缀成圣诞树</h1>
-        <button id="ignite" class="primary" type="button" hidden>点亮星树</button>
-        <p class="status" role="status"></p>
-      </header>
-    </main>
-    <footer>
-      <a class="view-link" href="%BASE_URL%?standard">标准视图</a>
-      <button id="motion" type="button" hidden>暂停动画</button>
-    </footer>
-  </body>
+  <body><a href="%BASE_URL%">打开星光圣诞树</a></body>
 </html>

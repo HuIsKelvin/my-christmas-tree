@@ -4,9 +4,9 @@ const ringRadius = 3.12;
 const ringHalo = .16;
 export const minSceneWidth = (ringRadius + ringHalo) * 2 + .54;
 
-export function makeTree(car: boolean) {
+export function makeTree() {
   const tree = new THREE.Group();
-  const palette = ['#e8f2ff', '#ffca6b', '#54e8a5', '#ff666e', '#fff1d2'].map(hex => new THREE.Color(hex));
+  const palette = ['#ffefd4', '#ffce7c', '#65bc99', '#ed5962', '#ffe2a0'].map(hex => new THREE.Color(hex));
   const centers: number[] = [];
   const tints: number[] = [];
   const details: number[] = [];
@@ -26,33 +26,34 @@ export function makeTree(car: boolean) {
     spiralProgress.push(spiral);
   }
 
-  spark(crown.x, crown.y, crown.z, .77, 4, 1.22);
+  spark(crown.x, crown.y, crown.z, .77, 4, 1);
 
-  const points = car ? 1200 : 1860;
+  const points = 3000;
   for (let i = 0; i < points; i++) {
-    const t = random() ** 1.23;
+    const t = 1 - (1 - random()) ** .68;
     const angle = random() * Math.PI * 2;
-    const tier = (t * 8.5) % 1;
-    const silhouette = (1 - t) ** .96 * (2.35 - .36 * tier) + .08;
-    const radius = silhouette * (.52 + .48 * random() ** .45);
-    const hue = i % 13 < 4 ? 2 : i % 13 < 8 ? 0 : i % 13 < 11 ? 1 : 3;
-    const size = (i % 9 === 0 ? .17 + .17 * random() : .038 + .103 * random() ** 2) * (1 - .27 * t);
-    spark(Math.cos(angle) * radius, .69 + t * 5.15, Math.sin(angle) * radius, size, hue, .44 + random() * .54);
+    const tier = (t * 7) % 1;
+    const branch = .1 * Math.sin(angle * 9 + Math.floor(t * 7));
+    const silhouette = (1 - t) ** .92 * (2.36 - .48 * tier + branch) + .065;
+    const radius = silhouette * (.28 + .72 * random() ** .38);
+    const hue = i % 16 < 7 ? 2 : i % 16 < 10 ? 0 : i % 16 < 15 ? 1 : 3;
+    const size = (i % 14 === 0 ? .163 + .129 * random() : .04 + .097 * random() ** 2) * (1 - .32 * t);
+    spark(Math.cos(angle) * radius, .69 + t * 5.15, Math.sin(angle) * radius, size, hue, .49 + random() * .42);
   }
-  const garland = car ? 230 : 330;
+  const garland = 540;
   for (let i = 0; i < garland; i++) {
     const progress = (i + random() * .6) / garland;
-    spark(0, 0, 0, .029 + .035 * random() ** 2, i % 7 === 0 ? 1 : 4,
-      .45 + random() * .27, progress);
+    spark(0, 0, 0, .041 + .044 * random() ** 2, i % 5 === 0 ? 4 : 1,
+      .68 + random() * .31, progress);
   }
   const tailCount = 72;
   for (let i = 0; i < tailCount; i++) {
     const lag = i / (tailCount - 1);
-    spark(0, 0, 0, .085 - lag * .045, i < 10 ? 4 : 1, (1 - lag) ** 2 * .9, 2 + lag);
+    spark(0, 0, 0, .122 - lag * .072, i < 10 ? 4 : 1, (1 - lag) ** 2 * .9, 2 + lag);
   }
   const coreCount = centers.length / 3;
 
-  for (let i = 0; i < (car ? 110 : 200); i++) {
+  for (let i = 0; i < 200; i++) {
     const angle = random() * Math.PI * 2;
     const spread = 1.25 + random() ** .78 * 2;
     spark(Math.cos(angle) * spread, .16 + random() ** 2 * .4, Math.sin(angle) * spread,
@@ -85,8 +86,8 @@ export function makeTree(car: boolean) {
       varying float energy, crown, trail;
 
       vec3 helix(float t) {
-        float angle = t * 18.85 + 0.4;
-        float radius = mix(0.24, 2.53, t) + 0.16 * sin(t * 3.14159);
+        float angle = t * 21.99 + 0.28;
+        float radius = mix(0.30, 2.71, t) + 0.09 * sin(t * 3.14159);
         return vec3(cos(angle) * radius, mix(5.77, 0.56, t), sin(angle) * radius);
       }
 
@@ -96,18 +97,41 @@ export function makeTree(car: boolean) {
         float phase = mod(time * 0.15 + 0.24, 1.25);
         float t = mix(spiralProgress, phase - (spiralProgress - 2.0) * 0.17, trail);
         vec3 positionOnTree = spiralProgress < 0.0 ? center : helix(clamp(t, 0.0, 1.0));
-        float offset = (positionOnTree.y - wave) / 0.72;
-        float band = wave <= -1.0 ? 0.0 : exp(-offset * offset);
-        float twinkle = 0.76 + 0.24 * sin(time * (0.9 + 2.6 * detail.y) + detail.y * 91.0);
-        energy = detail.z * (twinkle + lit * 0.24) + band * 0.72;
-        if (trail > 0.0) {
+        float seed = detail.y;
+        float offset = (positionOnTree.y - wave) / 1.08;
+        float band = 1.0 - smoothstep(0.0, 1.0, abs(offset));
+        float scale = 1.0;
+        float a = detail.w;
+        float twinkle = 0.5 + 0.5 * sin(time * (1.1 + 1.8 * seed) + seed * 91.0);
+        energy = detail.z * (0.68 + 0.48 * twinkle + lit * 0.3);
+        vTint = tint;
+        if (crown > 0.0) {
+          a = 0.0;
+          energy = 0.95 + 0.05 * twinkle + band * 0.26 + lit * 0.12;
+          scale += 0.035 * twinkle + band * 0.09;
+        } else if (trail > 0.0) {
           float fade = smoothstep(0.0, 0.04, t) * (1.0 - smoothstep(0.94, 1.0, t));
           energy = detail.z * fade;
+        } else {
+          if (abs(offset) < 1.25 && spiralProgress < 0.0 && center.y >= 0.69) {
+            // Stagger the outward swirl, then let the sparks settle into their original branches.
+            float spread = 1.0 - smoothstep(0.0, 1.0, abs(offset + (seed - 0.5) * 0.5));
+            float turn = spread * (0.25 + seed * 0.65);
+            positionOnTree.xz = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * center.xz;
+            positionOnTree.xz *= 1.0 + spread * (0.08 + seed * 0.32);
+            positionOnTree.y += spread * (seed - 0.5) * 0.46;
+            a += turn;
+          }
+          energy *= 1.0 + band * 0.48;
+          scale += 0.14 * twinkle * twinkle + band * 0.28;
+          vTint = mix(tint, vec3(1.0, 0.75, 0.32), band * 0.56);
         }
-        vTint = tint;
-        float a = detail.w * (1.0 - crown);
         vec4 view = modelViewMatrix * vec4(positionOnTree, 1.0);
-        view.xy += (mat2(cos(a), sin(a), -sin(a), cos(a)) * position.xy) * detail.x;
+        if (crown + trail == 0.0) {
+          float depth = view.z - modelViewMatrix[3].z;
+          energy *= mix(0.45, 1.0, smoothstep(-0.85, 1.1, depth));
+        }
+        view.xy += (mat2(cos(a), sin(a), -sin(a), cos(a)) * position.xy) * detail.x * scale;
         gl_Position = projectionMatrix * view;
         point = position.xy;
       }
@@ -118,22 +142,28 @@ export function makeTree(car: boolean) {
       varying float energy, crown, trail;
       void main() {
         vec2 q = abs(point);
-        float axis = pow(q.x * 1.42, 0.48) + pow(q.y * 1.42, 0.48);
-        float star = 1.0 - smoothstep(0.91, 1.06, axis);
         float d = length(point);
-        float falloff = 1.0 - smoothstep(0.66, 1.0, d);
-        float halo = exp(-5.7 * d) * (0.23 + crown * 0.23) * falloff;
-        float core = exp(-18.0 * d) * 0.42;
-        float facet = step(0.0, point.x * point.y) * 0.13 * crown;
-        vec3 color = mix(vTint, vec3(1.0, 0.98, 0.94), 0.2 + core + facet);
-        vec3 ivory = mix(vec3(1.0, 0.83, 0.62), vec3(1.0, 0.99, 0.94),
-          (1.0 - smoothstep(0.0, 0.72, d)) * (0.82 + facet));
-        color = mix(color, ivory, crown);
-        float light = mix(star + halo + core, exp(-9.0 * d * d) * falloff, trail);
-        gl_FragColor = vec4(color, light * energy);
+        float fade = 1.0 - smoothstep(0.62, 0.89, d);
+        if (crown > 0.0) {
+          float axis = pow(q.x * 1.42, 0.48) + pow(q.y * 1.42, 0.48);
+          float star = 1.0 - smoothstep(0.91, 1.06, axis);
+          vec3 gold = mix(vec3(1.0, 0.67, 0.26), vec3(1.0, 1.0, 0.9), exp(-12.0 * d * d));
+          vec3 aura = vec3(1.0, 0.67, 0.26) * exp(-4.2 * d) * 0.8 * fade;
+          vec3 light = mix(aura, gold, star);
+          gl_FragColor = vec4(light, light.r) * energy;
+          return;
+        }
+        float axis = max(q.x, q.y) + 3.2 * min(q.x, q.y);
+        float aa = clamp(fwidth(axis) * 0.5, 0.045, 0.52);
+        float star = 1.0 - smoothstep(0.59 - aa, 0.59 + aa, axis);
+        float core = exp(-38.0 * d * d);
+        float halo = exp(-5.8 * d * d) * 0.23;
+        vec3 color = mix(vTint, vec3(1.0, 0.97, 0.87), core * 0.3);
+        float light = mix(star * 0.7 + halo + core * 0.42, exp(-9.0 * d * d), trail);
+        gl_FragColor = vec4(color, 1.0) * (light * fade * energy);
       }
     `,
-    transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+    premultipliedAlpha: true, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
   });
   const mesh = new THREE.Mesh(geometry, glow);
   mesh.frustumCulled = false;
@@ -166,10 +196,10 @@ export function makeTree(car: boolean) {
           float flash = arc * smoothstep(0.0, 0.22, sweep) * (1.0 - smoothstep(0.58, 1.0, sweep));
           float light = line * (0.29 + lit * 0.18 + flash * 0.66)
             + halo * (0.065 + lit * 0.035 + flash * 0.25);
-          gl_FragColor = vec4(1.0, 0.73 + flash * 0.19, 0.39 + flash * 0.34, light);
+          gl_FragColor = vec4(1.0, 0.73 + flash * 0.19, 0.39 + flash * 0.34, 1.0) * light;
         }
       `,
-      side: THREE.DoubleSide, forceSinglePass: true,
+      side: THREE.DoubleSide, forceSinglePass: true, premultipliedAlpha: true,
       transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
     }),
   );

@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { makeTree, minSceneWidth } from './tree';
+import type { makeSnow } from './snow';
 import type { makeBloom } from './bloom';
 
-export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: WebGL2RenderingContext) {
+export function mount(
+  stage: HTMLElement, canvas: HTMLCanvasElement, context: WebGL2RenderingContext, snow: ReturnType<typeof makeSnow>,
+) {
   const root = document.documentElement;
-  const car = root.dataset.mode === 'car';
   const poster = stage.querySelector<HTMLImageElement>('.poster')!;
   const crown = stage.querySelector<HTMLButtonElement>('.star')!;
   const status = document.querySelector<HTMLElement>('.status')!;
@@ -16,8 +18,7 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
   const renderer = new THREE.WebGLRenderer({ canvas, context });
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera();
-  const { tree, ring, glow, crown: crownPosition, setQuality } = makeTree(car);
-  const meteor = stage.querySelector<HTMLElement>('.meteor')!;
+  const { tree, ring, glow, crown: crownPosition, setQuality } = makeTree();
   const ignite = document.querySelector<HTMLButtonElement>('#ignite')!;
   scene.add(tree, ring);
 
@@ -26,7 +27,7 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
   canvas.setAttribute('aria-label', '左右拖动旋转，向下拖动俯视。也可使用方向键。');
   stage.prepend(canvas);
   const starScreen = new THREE.Vector3();
-  const viewCenter = 2.96;
+  const viewCenter = 3.04;
   const viewDistance = Math.hypot(3.2, 15);
   let elevation = Math.atan2(3.2, 15);
 
@@ -40,9 +41,6 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
   let sampleStart = 0;
   let sampleFrames = 0;
   let pulse = -1;
-  let meteorStart = 5;
-  let meteorX = .9;
-  let meteorY = .11;
   let paused = reduceMotion.matches;
   let speed = speedInput.valueAsNumber;
   let lost = false;
@@ -53,11 +51,11 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
   function resize() {
     width = Math.max(stage.clientWidth, 1);
     height = Math.max(stage.clientHeight, 1);
-    const limit = car ? 1 : 1.65;
-    const pixelRatio = Math.min(window.devicePixelRatio || 1, limit) * [1, .77, .57][quality];
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.65) * [1, .77, .57][quality];
     renderer.setPixelRatio(pixelRatio);
     renderer.setSize(width, height, false);
     bloom?.resize(width, height);
+    snow.resize(quality, time);
 
     const aspect = width / height;
     const viewY = Math.max(7.55, minSceneWidth / aspect) / 2;
@@ -111,7 +109,7 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
     const active = !paused || pulse >= 0;
     if (!dirty && !active) return;
 
-    const interval = car ? 1000 / 30 : 1000 / 60;
+    const interval = 1000 / 60;
     if (now + 1 < eligibleFrame) {
       schedule();
       return;
@@ -126,29 +124,16 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
 
     if (!paused) {
       time += step;
+      snow.draw(time);
       if (!drag) tree.rotation.y += step * .165;
     }
     glow.uniforms.time.value = time;
     if (pulse >= 0) {
       pulse += step;
-      glow.uniforms.wave.value = 6.5 - pulse * 3.3;
+      glow.uniforms.wave.value = 7.2 - pulse * 3.7;
       if (pulse > 2.2) {
         pulse = -1;
         glow.uniforms.wave.value = -1;
-      }
-    }
-
-    const progress = (time - meteorStart) / 1.3;
-    if (!reduceMotion.matches && progress >= 0 && progress < 1) {
-      const distance = Math.min(width * .46, height * .65);
-      meteor.style.opacity = String(Math.sin(progress * Math.PI) ** .85);
-      meteor.style.transform = `translate3d(${width * meteorX}px, ${height * meteorY}px, 0) rotate(-30deg) translateX(${-distance * progress}px)`;
-    } else {
-      if (meteor.style.opacity !== '0') meteor.style.opacity = '0';
-      if (progress >= 1) {
-        meteorStart += 11 + 8 * Math.random();
-        meteorX = .47 + .48 * Math.random();
-        meteorY = .06 + .15 * Math.random();
       }
     }
 
@@ -160,7 +145,7 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
       sampleFrames++;
       if (now - sampleStart > 2400) {
         const fps = sampleFrames * 1000 / (now - sampleStart);
-        if (fps < (car ? 24 : 38)) {
+        if (fps < 38) {
           quality++;
           setQuality(quality);
           bloom?.dispose();
@@ -182,12 +167,13 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
     immersive.hidden = !enabled;
     speedInput.disabled = !enabled;
     ignite.hidden = !enabled;
-    status.textContent = enabled ? '' : '3D 已暂停，正在显示静态画面。';
+    status.textContent = enabled ? '' : '3D 已暂停';
   }
 
   function setPaused(value: boolean) {
     paused = value;
-    motion.textContent = paused ? '继续播放' : '暂停动画';
+    motion.toggleAttribute('data-paused', paused);
+    motion.textContent = paused ? '继续' : '暂停';
     resetClock();
     invalidate();
   }
@@ -195,7 +181,7 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
   function setImmersive(value: boolean) {
     root.toggleAttribute('data-immersive', value);
     immersive.setAttribute('aria-pressed', String(value));
-    immersive.textContent = value ? '退出沉浸' : '沉浸欣赏';
+    immersive.textContent = value ? '退出沉浸' : '沉浸';
     if (value) root.requestFullscreen?.().catch(() => {});
     else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   }
@@ -237,7 +223,7 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
   function lightTree() {
     if (reduceMotion.matches) {
       glow.uniforms.lit.value = 1 - glow.uniforms.lit.value;
-    } else {
+    } else if (pulse < 0) {
       pulse = 0;
       if (paused) resetClock();
     }
@@ -284,7 +270,7 @@ export function mount(stage: HTMLElement, canvas: HTMLCanvasElement, context: We
     showScene(true);
   });
 
-  if (!car && new URLSearchParams(location.search).get('quality') === 'high') {
+  if (new URLSearchParams(location.search).get('quality') === 'high') {
     import('./bloom').then(({ makeBloom }) => {
       if (quality || lost) return;
       bloom = makeBloom(renderer, scene, camera);
