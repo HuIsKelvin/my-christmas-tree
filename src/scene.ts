@@ -24,7 +24,7 @@ export function mount(
 
   canvas.hidden = true;
   canvas.tabIndex = 0;
-  canvas.setAttribute('aria-label', '左右拖动旋转，向下拖动俯视。也可使用方向键。');
+  canvas.setAttribute('aria-label', '左右拖动旋转，向下拖动俯视，双指捏合或张开缩放。也可用方向键调整视角，加减键缩放，0 键复原大小。');
   stage.prepend(canvas);
   const starScreen = new THREE.Vector3();
   const viewCenter = 3.04;
@@ -45,7 +45,8 @@ export function mount(
   let speed = speedInput.valueAsNumber;
   let lost = false;
   let dirty = true;
-  let drag: { id: number; x: number; y: number } | undefined;
+  const pointers: PointerEvent[] = [];
+  let pinchDistance = 0;
   let bloom: ReturnType<typeof makeBloom> | undefined;
 
   function resize() {
@@ -74,8 +75,18 @@ export function mount(
     camera.rotation.x = -elevation;
     camera.updateMatrixWorld();
     starScreen.copy(crownPosition).project(camera);
+    crown.style.visibility = Math.abs(starScreen.y) > 1 ? 'hidden' : '';
     crown.style.left = `${(starScreen.x + 1) * 50}%`;
     crown.style.top = `${(1 - starScreen.y) * 50}%`;
+  }
+
+  function setZoom(value: number) {
+    const zoom = THREE.MathUtils.clamp(value, .65, 1.6);
+    if (camera.zoom === zoom) return;
+    camera.zoom = zoom;
+    camera.updateProjectionMatrix();
+    updateView();
+    invalidate();
   }
 
   function rotateView(yaw: number, pitch: number) {
@@ -125,7 +136,7 @@ export function mount(
     if (!paused) {
       time += step;
       snow.draw(time);
-      if (!drag) tree.rotation.y += step * .165;
+      if (pointers.length === 0) tree.rotation.y += step * .165;
     }
     glow.uniforms.time.value = time;
     if (pulse >= 0) {
@@ -140,7 +151,7 @@ export function mount(
     if (bloom) bloom.render();
     else renderer.render(scene, camera);
 
-    if (!paused && !drag && quality < 2) {
+    if (!paused && pointers.length === 0 && quality < 2) {
       if (!sampleStart) sampleStart = now;
       sampleFrames++;
       if (now - sampleStart > 2400) {
@@ -192,26 +203,58 @@ export function mount(
   setPaused(paused);
   new ResizeObserver(resize).observe(stage);
 
-  canvas.addEventListener('pointerdown', event => {
-    if (!event.isPrimary || event.button !== 0) return;
-    drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  function fingerDistance() {
+    const [a, b] = pointers;
+    return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+  }
+
+  stage.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || pointers.length >= 2 || lost) return;
+    pointers.push(event);
+    if (pointers.length === 2) {
+      pinchDistance = Math.max(1, fingerDistance()) / camera.zoom;
+      // A pinch starting on the crown should not also trigger its click.
+      canvas.setPointerCapture(pointers[0].pointerId);
+    } else if (event.target === crown) {
+      crown.setPointerCapture(event.pointerId);
+      return;
+    }
     canvas.setPointerCapture(event.pointerId);
   });
-  canvas.addEventListener('pointermove', event => {
-    if (!drag || drag.id !== event.pointerId) return;
-    rotateView((event.clientX - drag.x) * .009, (event.clientY - drag.y) * .007);
-    drag.x = event.clientX;
-    drag.y = event.clientY;
+  stage.addEventListener('pointermove', event => {
+    const index = pointers.findIndex(p => p.pointerId === event.pointerId);
+    if (index < 0) return;
+    const previous = pointers[index];
+    pointers[index] = event;
+    if (pointers.length === 2) {
+      setZoom(fingerDistance() / pinchDistance);
+    } else if (event.target !== crown) {
+      rotateView((event.clientX - previous.clientX) * .009, (event.clientY - previous.clientY) * .007);
+    }
   });
-  canvas.addEventListener('lostpointercapture', event => {
-    if (drag?.id === event.pointerId) {
-      drag = undefined;
+  function endPointer(event: PointerEvent) {
+    const index = pointers.findIndex(p => p.pointerId === event.pointerId);
+    if (index < 0) return;
+    pointers.splice(index, 1);
+    if (!pointers.length) {
       sampleStart = 0;
       sampleFrames = 0;
     }
-  });
+  }
+  stage.addEventListener('pointerup', endPointer);
+  stage.addEventListener('pointercancel', endPointer);
+  canvas.addEventListener('lostpointercapture', endPointer);
+  stage.addEventListener('wheel', event => {
+    if (!event.ctrlKey || lost) return;
+    event.preventDefault();
+    setZoom(camera.zoom * Math.exp(-event.deltaY * .01));
+  }, { passive: false });
   canvas.addEventListener('keydown', event => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
     switch (event.key) {
+      case '+': case '=': setZoom(camera.zoom + .1); break;
+      case '-': setZoom(camera.zoom - .1); break;
+      case '0': setZoom(1); break;
       case 'ArrowLeft': rotateView(-.15, 0); break;
       case 'ArrowRight': rotateView(.15, 0); break;
       case 'ArrowUp': rotateView(0, .15); break;
@@ -248,6 +291,7 @@ export function mount(
   });
 
   function stopFrame() {
+    pointers.length = 0;
     cancelAnimationFrame(raf);
     raf = 0;
     resetClock();

@@ -319,7 +319,7 @@ button, .settings summary {
   border-radius: 50%;
   background: transparent;
   transform: translate(-50%, -50%);
-  touch-action: manipulation;
+  touch-action: none;
 }
 
 [data-immersive] .masthead, [data-immersive] .intro,
