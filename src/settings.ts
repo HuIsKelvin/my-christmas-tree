@@ -20,6 +20,10 @@ export function setupSettings() {
 
   let objectUrl: string | undefined;
   let autoplayPending = true;
+  const marks = details.querySelector('.speed-marks')!;
+  for (let value = Number(speed.min); value <= Number(speed.max); value += Number(speed.step)) {
+    marks.append(document.createElement('span'));
+  }
   details.hidden = false;
   speed.addEventListener('input', () => {
     speedValue.value = `${speed.value}×`;
