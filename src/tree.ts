@@ -36,7 +36,8 @@ export function makeTree() {
     const branch = .1 * Math.sin(angle * 9 + Math.floor(t * 7));
     const silhouette = (1 - t) ** .92 * (2.36 - .48 * tier + branch) + .065;
     const radius = silhouette * (.28 + .72 * random() ** .38);
-    const hue = i % 16 < 7 ? 2 : i % 16 < 10 ? 0 : i % 16 < 15 ? 1 : 3;
+    const slot = i % 16;
+    const hue = slot === 15 || i % 64 === 8 ? 3 : slot < 7 ? 2 : slot < 10 ? 0 : 1;
     const size = (i % 14 === 0 ? .163 + .129 * random() : .04 + .097 * random() ** 2) * (1 - .32 * t);
     spark(Math.cos(angle) * radius, .69 + t * 5.15, Math.sin(angle) * radius, size, hue, .49 + random() * .42);
   }
