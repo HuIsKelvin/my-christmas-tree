@@ -43,6 +43,8 @@ body {
 
 .poster {
   object-fit: contain;
+  /* The poster stores light on black. Let the night sky and snow show through. */
+  mix-blend-mode: screen;
   pointer-events: none;
 }
 

@@ -37,16 +37,21 @@ export function makeSnow() {
   const flakes = Array.from({ length: 720 }, (_, i) => ({
     x: Math.random(), y: Math.random(), depth: Math.random() ** 2, crystal: i % 22 === 0,
   }));
-  let width = 0, height = 0, count = 0;
+  let width = 0, height = 0, count = 0, ratio = 0;
   return {
     resize(quality: number, time: number) {
-      width = canvas.clientWidth;
-      height = canvas.clientHeight;
-      const ratio = Math.min(devicePixelRatio, 1.5);
+      const w = canvas.clientWidth, h = canvas.clientHeight;
+      const scale = Math.min(devicePixelRatio, 1.5);
+      const nextCount = Math.ceil(Math.min(flakes.length, w * h / 1650) * [1, .75, .5][quality]);
+      // Reuse the snow already painted behind the poster when WebGL starts.
+      if (width === w && height === h && ratio === scale && count === nextCount) return;
+      width = w;
+      height = h;
+      ratio = scale;
+      count = nextCount;
       canvas.width = width * ratio;
       canvas.height = height * ratio;
       ctx.scale(ratio, ratio);
-      count = Math.ceil(Math.min(flakes.length, width * height / 1650) * [1, .75, .5][quality]);
       this.draw(time);
     },
     draw(time: number) {

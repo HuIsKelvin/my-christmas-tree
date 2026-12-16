@@ -19,10 +19,21 @@ export function makeTree() {
     return seed / 2 ** 32;
   };
 
-  function spark(x: number, y: number, z: number, size: number, hue: number, brightness: number, spiral = -1) {
+  // One small star per 3D cell. A stride of 64 spans the full tree on each axis.
+  const occupied = new Set<number>();
+  function spark(x: number, y: number, z: number, size: number, hue: number, brightness: number, spiral = -1, thin = false) {
+    // Consume both draws even for skipped stars so the seeded branches stay in place.
+    const phase = random();
+    const tilt = (random() - .5) * .54;
+    if (thin) {
+      const cell = .135;
+      const key = Math.floor(x / cell) + 64 * Math.floor(z / cell) + 4096 * Math.floor(y / cell);
+      if (occupied.has(key)) return;
+      occupied.add(key);
+    }
     centers.push(x, y, z);
     tints.push(...palette[hue].toArray());
-    details.push(size, random(), brightness, (random() - .5) * .54);
+    details.push(size, phase, brightness, tilt);
     spiralProgress.push(spiral);
   }
 
@@ -38,19 +49,29 @@ export function makeTree() {
     const radius = silhouette * (.28 + .72 * random() ** .38);
     const slot = i % 16;
     const hue = slot === 15 || i % 64 === 8 ? 3 : slot < 7 ? 2 : slot < 10 ? 0 : 1;
-    const size = (i % 14 === 0 ? .163 + .129 * random() : .04 + .097 * random() ** 2) * (1 - .32 * t);
-    spark(Math.cos(angle) * radius, .69 + t * 5.15, Math.sin(angle) * radius, size, hue, .49 + random() * .42);
+    const accent = i % 14 === 0;
+    const size = (accent ? .163 + .129 * random() : .039 + .093 * random() ** 2) * (1 - .32 * t);
+    spark(Math.cos(angle) * radius, .69 + t * 5.15, Math.sin(angle) * radius, size, hue, .49 + random() * .42, -1, !accent);
   }
-  const garland = 540;
-  for (let i = 0; i < garland; i++) {
-    const progress = (i + random() * .6) / garland;
-    spark(0, 0, 0, .041 + .044 * random() ** 2, i % 5 === 0 ? 4 : 1,
-      .68 + random() * .31, progress);
+
+  const lights = 300;
+  const sweep = .64;
+  const climb = 1 - sweep;
+  for (let i = 0; i < lights; i++) {
+    // Invert the approximate arc length to avoid crowding near the crown.
+    const distance = (i + random() * .55) / lights;
+    const progress = (Math.sqrt(climb ** 2 + 4 * sweep * distance) - climb) / (2 * sweep);
+    const size = .046 + .043 * random() ** 2;
+    spark(0, 0, 0, size, i % 5 === 0 ? 4 : 1, .76 + random() * .22, progress);
   }
-  const tailCount = 72;
-  for (let i = 0; i < tailCount; i++) {
-    const lag = i / (tailCount - 1);
-    spark(0, 0, 0, .122 - lag * .072, i < 10 ? 4 : 1, (1 - lag) ** 2 * .9, 2 + lag);
+
+  // Moving particles use center.y as a soft glow flag and spiralProgress for lag.
+  for (let i = 0; i < 32; i++) {
+    const lag = i / 32;
+    const star = i % 6 === 0;
+    const size = star ? .21 - .14 * lag : .09 - .04 * lag;
+    const energy = star ? 1.18 - lag : .55 * (1 - lag) ** 2;
+    spark(0, star ? 0 : 1, 0, size, i < 8 ? 0 : 4, energy, 2 + lag);
   }
   const coreCount = centers.length / 3;
 
@@ -84,7 +105,7 @@ export function makeTree() {
       attribute float spiralProgress;
       varying vec3 vTint;
       varying vec2 point;
-      varying float energy, crown, trail;
+      varying float energy, crown, softGlow;
 
       vec3 helix(float t) {
         float angle = t * 21.99 + 0.28;
@@ -94,9 +115,14 @@ export function makeTree() {
 
       void main() {
         crown = step(0.7, detail.x);
-        trail = step(2.0, spiralProgress);
-        float phase = mod(time * 0.15 + 0.24, 1.25);
-        float t = mix(spiralProgress, phase - (spiralProgress - 2.0) * 0.17, trail);
+        bool moving = spiralProgress >= 2.0;
+        softGlow = moving ? center.y : 0.0;
+        float t = spiralProgress;
+        if (moving) {
+          float phase = mod(time * 0.15 + 0.89, 1.12);
+          // Shorten the time lag as the spiral widens to keep stars grouped.
+          t = phase - (spiralProgress - 2.0) * 0.065 / (0.35 + phase);
+        }
         vec3 positionOnTree = spiralProgress < 0.0 ? center : helix(clamp(t, 0.0, 1.0));
         float seed = detail.y;
         float offset = (positionOnTree.y - wave) / 1.08;
@@ -110,7 +136,7 @@ export function makeTree() {
           a = 0.0;
           energy = 0.95 + 0.05 * twinkle + band * 0.26 + lit * 0.12;
           scale += 0.035 * twinkle + band * 0.09;
-        } else if (trail > 0.0) {
+        } else if (moving) {
           float fade = smoothstep(0.0, 0.04, t) * (1.0 - smoothstep(0.94, 1.0, t));
           energy = detail.z * fade;
         } else {
@@ -128,9 +154,10 @@ export function makeTree() {
           vTint = mix(tint, vec3(1.0, 0.75, 0.32), band * 0.56);
         }
         vec4 view = modelViewMatrix * vec4(positionOnTree, 1.0);
-        if (crown + trail == 0.0) {
+        if (crown == 0.0) {
           float depth = view.z - modelViewMatrix[3].z;
-          energy *= mix(0.45, 1.0, smoothstep(-0.85, 1.1, depth));
+          float rear = moving ? 0.65 : 0.45;
+          energy *= mix(rear, 1.0, smoothstep(-0.85, 1.1, depth));
         }
         view.xy += (mat2(cos(a), sin(a), -sin(a), cos(a)) * position.xy) * detail.x * scale;
         gl_Position = projectionMatrix * view;
@@ -140,7 +167,7 @@ export function makeTree() {
     fragmentShader: `
       varying vec3 vTint;
       varying vec2 point;
-      varying float energy, crown, trail;
+      varying float energy, crown, softGlow;
       void main() {
         vec2 q = abs(point);
         float d = length(point);
@@ -160,11 +187,11 @@ export function makeTree() {
         float core = exp(-38.0 * d * d);
         float halo = exp(-5.8 * d * d) * 0.23;
         vec3 color = mix(vTint, vec3(1.0, 0.97, 0.87), core * 0.3);
-        float light = mix(star * 0.7 + halo + core * 0.42, exp(-9.0 * d * d), trail);
+        float light = mix(star * 0.7 + halo + core * 0.42, exp(-9.0 * d * d), softGlow);
         gl_FragColor = vec4(color, 1.0) * (light * fade * energy);
       }
     `,
-    premultipliedAlpha: true, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+    premultipliedAlpha: true, transparent: true, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending,
   });
   const mesh = new THREE.Mesh(geometry, glow);
   mesh.frustumCulled = false;
@@ -201,7 +228,7 @@ export function makeTree() {
         }
       `,
       side: THREE.DoubleSide, forceSinglePass: true, premultipliedAlpha: true,
-      transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+      transparent: true, depthWrite: false, depthTest: true, blending: THREE.AdditiveBlending,
     }),
   );
   ring.rotation.x = -Math.PI / 2;

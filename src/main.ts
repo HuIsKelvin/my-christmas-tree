@@ -15,7 +15,7 @@ async function start() {
     });
     if (!context) throw new Error('WebGL 2 is unavailable');
     const { mount } = await import('./scene');
-    mount(stage, canvas, context, snow);
+    await mount(stage, canvas, context, snow);
   } catch {
     status.textContent = '静态画面';
     window.addEventListener('resize', () => snow.resize(0, 0));

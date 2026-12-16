@@ -12,7 +12,10 @@
     <header class="masthead"><span class="brand-star" aria-hidden="true"></span>星光圣诞树</header>
     <main>
       <div class="stage" role="group" aria-label="圣诞树场景">
-        <img class="poster" src="/tree.webp" alt="黑色夜空下由四色星光组成的圣诞树，顶端是一颗金色四芒星，树底围着一圈暖金细环" fetchpriority="high">
+        <picture>
+          <source media="(max-width: 520px)" srcset="/tree-small.webp">
+          <img class="poster" src="/tree.webp" alt="黑色夜空下由四色星光组成的圣诞树，顶端是一颗金色四芒星，树底的暖金细环内摆着五个系蝴蝶结的礼物盒" fetchpriority="high">
+        </picture>
         <button class="star" type="button" aria-label="点亮星冠" hidden></button>
       </div>
       <header class="intro">

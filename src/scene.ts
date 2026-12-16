@@ -1,9 +1,10 @@
 import * as THREE from 'three';
+import { makeGifts } from './gifts';
 import { makeTree, minSceneWidth } from './tree';
 import type { makeSnow } from './snow';
 import type { makeBloom } from './bloom';
 
-export function mount(
+export async function mount(
   stage: HTMLElement, canvas: HTMLCanvasElement, context: WebGL2RenderingContext, snow: ReturnType<typeof makeSnow>,
 ) {
   const root = document.documentElement;
@@ -21,7 +22,7 @@ export function mount(
   const camera = new THREE.OrthographicCamera();
   const { tree, ring, glow, crown: crownPosition, setQuality } = makeTree();
   const ignite = document.querySelector<HTMLButtonElement>('#ignite')!;
-  scene.add(tree, ring);
+  scene.add(tree, ring, makeGifts());
 
   canvas.hidden = true;
   canvas.tabIndex = 0;
@@ -56,8 +57,7 @@ export function mount(
     width = Math.max(stage.clientWidth, 1);
     height = Math.max(stage.clientHeight, 1);
     const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.65) * [1, .77, .57][quality];
-    renderer.setPixelRatio(pixelRatio);
-    renderer.setSize(width, height, false);
+    renderer.setDrawingBufferSize(width, height, pixelRatio);
     bloom?.resize(width, height);
     snow.resize(quality, time);
 
@@ -209,11 +209,16 @@ export function mount(
     else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   }
 
+  // Keep the poster visible while the GPU compiles the scene shaders.
+  await renderer.compileAsync(scene, camera);
   resize();
   renderer.render(scene, camera);
   showScene(true);
   setPaused(paused);
-  new ResizeObserver(resize).observe(stage);
+  new ResizeObserver(() => {
+    // The first observer notification normally repeats the size used for the first frame.
+    if (stage.clientWidth !== width || stage.clientHeight !== height) resize();
+  }).observe(stage);
 
   function fingerDistance() {
     const [a, b] = pointers;
