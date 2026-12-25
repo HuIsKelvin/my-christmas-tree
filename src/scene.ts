@@ -20,9 +20,9 @@ export async function mount(
   const renderer = new THREE.WebGLRenderer({ canvas, context });
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera();
-  const { tree, ring, glow, crown: crownPosition, setQuality } = makeTree();
+  const { tree, ring, glow, flash, crown: crownPosition, setQuality } = makeTree();
   const ignite = document.querySelector<HTMLButtonElement>('#ignite')!;
-  scene.add(tree, ring, makeGifts());
+  scene.add(tree, ring, makeGifts(flash));
 
   canvas.hidden = true;
   canvas.tabIndex = 0;
@@ -73,7 +73,11 @@ export async function mount(
   }
 
   function updateView() {
-    camera.position.set(0, viewCenter + viewDistance * Math.sin(elevation), viewDistance * Math.cos(elevation));
+    const sin = Math.sin(elevation), cos = Math.cos(elevation);
+    // At intermediate pitches the front rim projects below the default frame.
+    // Shift along camera-up only, leaving the user's zoom and initial framing intact.
+    const offset = Math.max(0, viewCenter * cos + ring.geometry.parameters.outerRadius * sin - camera.top);
+    camera.position.set(0, viewCenter + viewDistance * sin - offset * cos, viewDistance * cos + offset * sin);
     // A fixed pitch keeps the camera upright at a vertical viewing angle.
     camera.rotation.x = -elevation;
     camera.updateMatrixWorld();
@@ -118,6 +122,18 @@ export async function mount(
     sampleFrames = 0;
   }
 
+  function updatePulse() {
+    const ramp = (from: number, to: number) => THREE.MathUtils.smoothstep(pulse, from, to);
+    const { charge, burst, rise, wave } = glow.uniforms;
+    charge.value = ramp(0, .4) - ramp(.4, .8);
+    burst.value = ramp(.4, .63) - ramp(.63, 1.04);
+    // Reach the lower branches at 2.4s, then let the bright arc orbit the base.
+    wave.value = pulse < 0 ? -1 : pulse < .8 ? 7.3 - 1.18 * ramp(.55, .8)
+      : Math.max(-1, 6.12 - (pulse - .8) * 3.35);
+    flash.value = ramp(2.25, 2.65) - ramp(2.65, 3.45);
+    rise.value = ramp(2.85, 4);
+  }
+
   function frame(now: number) {
     raf = 0;
     const active = !paused || pulse >= 0;
@@ -144,11 +160,8 @@ export async function mount(
     glow.uniforms.time.value = time;
     if (pulse >= 0) {
       pulse += step;
-      glow.uniforms.wave.value = 7.2 - pulse * 3.7;
-      if (pulse > 2.2) {
-        pulse = -1;
-        glow.uniforms.wave.value = -1;
-      }
+      if (pulse >= 4) pulse = -1;
+      updatePulse();
     }
 
     if (bloom) bloom.render();
@@ -301,7 +314,7 @@ export async function mount(
   motion.addEventListener('click', () => setPaused(!paused));
   reduceMotion.addEventListener('change', event => {
     pulse = -1;
-    glow.uniforms.wave.value = -1;
+    updatePulse();
     glow.uniforms.lit.value = 0;
     setPaused(event.matches);
   });

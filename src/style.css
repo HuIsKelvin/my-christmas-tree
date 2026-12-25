@@ -23,7 +23,7 @@ body {
   min-height: 100vh;
   min-height: 100dvh;
   overflow: hidden;
-  background: var(--color-night);
+  background: radial-gradient(ellipse at 50% 80%, #102136 0%, #07101e 38%, var(--color-night) 80%);
   color: var(--color-cream);
   font-family: var(--font-body);
 }
