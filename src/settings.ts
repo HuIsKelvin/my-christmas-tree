@@ -10,6 +10,7 @@ export function setupSettings() {
   const speed = document.querySelector<HTMLInputElement>('#speed')!;
   const speedValue = document.querySelector<HTMLOutputElement>('#speed-value')!;
   const music = document.querySelector<HTMLAudioElement>('#music')!;
+  const startButton = document.querySelector<HTMLButtonElement>('#start-music')!;
   const playButton = document.querySelector<HTMLButtonElement>('#play-music')!;
   const upload = document.querySelector<HTMLButtonElement>('#open-audio')!;
   const fileInput = document.querySelector<HTMLInputElement>('#audio-file')!;
@@ -42,7 +43,8 @@ export function setupSettings() {
     }
   });
 
-  // Assign the Vite asset URL only when the track is needed, keeping play() inside the user gesture.
+  // A drag or pinch can end without a click. Retry within the activation event.
+  document.addEventListener('pointerup', retryAutoplay);
   function setSource(src: string) {
     music.src = src;
     if (objectUrl) URL.revokeObjectURL(objectUrl);
@@ -57,6 +59,7 @@ export function setupSettings() {
 
   function showAudioError() {
     autoplayPending = false;
+    startButton.hidden = true;
     status.textContent = '无法播放这段音频，请试试 MP3、M4A 或 WAV 文件。';
     syncPlayback();
   }
@@ -68,6 +71,7 @@ export function setupSettings() {
     music.play().catch((error: DOMException) => {
       if (music.src !== source || error.name === 'AbortError') return;
       if (error.name === 'NotAllowedError') {
+        if (autoplayPending) startButton.hidden = false;
         status.textContent = '点击「播放音乐」开始播放。';
         syncPlayback();
       } else {
@@ -81,10 +85,12 @@ export function setupSettings() {
   }
 
   function retryAutoplay(event: Event) {
-    if (event.isTrusted && event.target instanceof Node && !musicRow.contains(event.target)) tryAutoplay();
+    if (!event.isTrusted || !(event.target instanceof Node)) return;
+    if (musicRow.contains(event.target) || startButton.contains(event.target)) return;
+    tryAutoplay();
   }
 
-  window.addEventListener('load', () => requestAnimationFrame(tryAutoplay), { once: true });
+  startButton.addEventListener('click', play);
 
   tracks.addEventListener('change', () => {
     autoplayPending = false;
@@ -98,6 +104,7 @@ export function setupSettings() {
   });
   music.addEventListener('play', () => {
     autoplayPending = false;
+    startButton.hidden = true;
     syncPlayback();
   });
   music.addEventListener('pause', syncPlayback);
@@ -113,6 +120,7 @@ export function setupSettings() {
 
     const resume = !music.paused;
     autoplayPending = false;
+    startButton.hidden = true;
     music.pause();
     const url = URL.createObjectURL(file);
     setSource(url);
@@ -123,4 +131,7 @@ export function setupSettings() {
     fileName.hidden = false;
     if (resume) play();
   });
+
+  // Start the default track without waiting for the poster, fonts or WebGL.
+  tryAutoplay();
 }

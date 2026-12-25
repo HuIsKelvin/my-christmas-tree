@@ -23,6 +23,7 @@
         <p class="subtitle">把星光点缀成圣诞树</p>
       </header>
     </main>
+    <button id="start-music" type="button" hidden>开启音乐</button>
     <footer aria-label="场景控制">
       <button id="ignite" class="primary" type="button" hidden>点亮星树</button>
       <details class="settings" hidden>
@@ -49,7 +50,7 @@
             </div>
             <input id="audio-file" type="file" accept="audio/*,.m4a,.mp3,.wav,.ogg,.aac,.flac" hidden>
             <p id="music-status" role="status"></p>
-            <audio id="music" preload="none" loop></audio>
+            <audio id="music" preload="auto" loop></audio>
           </div>
         </div>
       </details>
