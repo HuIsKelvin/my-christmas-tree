@@ -107,10 +107,11 @@ export function makeTree() {
   }
 
   const geometry = new THREE.InstancedBufferGeometry();
-  const quad = new THREE.PlaneGeometry(2, 2);
+  // The fragment shader fades to zero at radius .89. Keep the same local
+  // coordinates and skip rasterizing the transparent outer margin.
+  const quad = new THREE.PlaneGeometry(1.78, 1.78);
   geometry.index = quad.index;
   geometry.setAttribute('position', quad.attributes.position);
-  geometry.setAttribute('uv', quad.attributes.uv);
   geometry.setAttribute('center', new THREE.InstancedBufferAttribute(new Float32Array(centers), 3));
   geometry.setAttribute('tint', new THREE.InstancedBufferAttribute(new Float32Array(tints), 3));
   geometry.setAttribute('detail', new THREE.InstancedBufferAttribute(new Float32Array(details), 4));

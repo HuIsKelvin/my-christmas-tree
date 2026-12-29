@@ -50,7 +50,8 @@ export function makeSnow() {
   return {
     resize(quality: number, time: number) {
       const w = canvas.clientWidth, h = canvas.clientHeight;
-      const scale = Math.min(devicePixelRatio, 1.5);
+      // The soft snow sprites do not need a full Retina backing store.
+      const scale = Math.min(devicePixelRatio, 1.5, Math.sqrt(1_600_000 / (w * h)));
       const nextCount = Math.ceil(Math.min(flakes.length, w * h / 1650) * [1, .75, .5][quality]);
       const bounds = stage.getBoundingClientRect();
       const x = bounds.left + bounds.width / 2, y = bounds.top + bounds.height / 2;
@@ -83,7 +84,7 @@ export function makeSnow() {
         const phase = x * 60 + time * (.4 + depth * .45);
         const left = ((x * width + time * (6 + depth * 10) + Math.sin(phase) * 20 + 40) % (width + 48)) - 24;
         const top = (y * height + time * (foreground ? 38 + depth * 22 : 12 + depth * 52)) % (height + 48) - 24;
-        const distance = Math.hypot(left - centerX, (top - centerY) * .74) / span;
+        const distance = far && !foreground ? 1 : Math.hypot(left - centerX, (top - centerY) * .74) / span;
         if (foreground) {
           near.globalAlpha = Math.min(.24, Math.max(0, distance - .26)) * (.76 + .24 * Math.sin(phase));
           near.drawImage(sprites[3], left, top, size, size);

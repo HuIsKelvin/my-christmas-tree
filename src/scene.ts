@@ -40,6 +40,7 @@ export async function mount(
   let time = 0;
   let lastFrame = 0;
   let eligibleFrame = 0;
+  let nextSnowFrame = 0;
   let sampleStart = 0;
   let sampleFrames = 0;
   let pulse = -1;
@@ -56,7 +57,9 @@ export async function mount(
   function resize() {
     width = Math.max(stage.clientWidth, 1);
     height = Math.max(stage.clientHeight, 1);
-    const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.65) * [1, .77, .57][quality];
+    // Bound the multisampled buffer on large Retina and immersive displays.
+    const pixelBudget = Math.sqrt(3_000_000 / (width * height));
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.65, pixelBudget) * [1, .77, .57][quality];
     renderer.setDrawingBufferSize(width, height, pixelRatio);
     bloom?.resize(width, height);
     snow.resize(quality, time);
@@ -118,6 +121,7 @@ export async function mount(
   function resetClock() {
     lastFrame = 0;
     eligibleFrame = 0;
+    nextSnowFrame = 0;
     sampleStart = 0;
     sampleFrames = 0;
   }
@@ -154,7 +158,14 @@ export async function mount(
 
     if (!paused) {
       time += step;
-      snow.draw(time);
+      // Keep the slow snow layers independent of the interactive tree's frame rate.
+      if (now + 1 >= nextSnowFrame) {
+        snow.draw(time);
+        const snowInterval = 1000 / 30;
+        nextSnowFrame = now - nextSnowFrame < snowInterval
+          ? nextSnowFrame + snowInterval
+          : now + snowInterval;
+      }
       if (pointers.length === 0) tree.rotation.y += step * .165;
     }
     glow.uniforms.time.value = time;
