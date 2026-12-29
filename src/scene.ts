@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { initialTier, mode, tiers } from './quality';
 import { makeGifts } from './gifts';
 import { makeTree, minSceneWidth } from './tree';
 import type { makeSnow } from './snow';
@@ -35,7 +36,8 @@ export async function mount(
 
   let width = 0;
   let height = 0;
-  let quality = 0;
+  let quality = initialTier;
+  setQuality(quality);
   let raf = 0;
   let time = 0;
   let lastFrame = 0;
@@ -57,9 +59,9 @@ export async function mount(
   function resize() {
     width = Math.max(stage.clientWidth, 1);
     height = Math.max(stage.clientHeight, 1);
-    // Bound the multisampled buffer on large Retina and immersive displays.
-    const pixelBudget = Math.sqrt(3_000_000 / (width * height));
-    const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.65, pixelBudget) * [1, .77, .57][quality];
+    const tier = tiers[quality];
+    const pixelBudget = Math.sqrt(tier.pixels / (width * height));
+    const pixelRatio = Math.min(Math.min(window.devicePixelRatio || 1, 1.65) * tier.scale, pixelBudget);
     renderer.setDrawingBufferSize(width, height, pixelRatio);
     bloom?.resize(width, height);
     snow.resize(quality, time);
@@ -143,7 +145,8 @@ export async function mount(
     const active = !paused || pulse >= 0;
     if (!dirty && !active) return;
 
-    const interval = 1000 / 60;
+    const tier = tiers[quality];
+    const interval = 1000 / tier.fps;
     if (now + 1 < eligibleFrame) {
       schedule();
       return;
@@ -161,7 +164,7 @@ export async function mount(
       // Keep the slow snow layers independent of the interactive tree's frame rate.
       if (now + 1 >= nextSnowFrame) {
         snow.draw(time);
-        const snowInterval = 1000 / 30;
+        const snowInterval = 1000 / tier.snowFps;
         nextSnowFrame = now - nextSnowFrame < snowInterval
           ? nextSnowFrame + snowInterval
           : now + snowInterval;
@@ -178,12 +181,13 @@ export async function mount(
     if (bloom) bloom.render();
     else renderer.render(scene, camera);
 
-    if (!paused && pointers.length === 0 && quality < 2) {
+    if (!paused && pointers.length === 0 && quality < tiers.length - 1) {
       if (!sampleStart) sampleStart = now;
-      sampleFrames++;
-      if (now - sampleStart > 2400) {
-        const fps = sampleFrames * 1000 / (now - sampleStart);
-        if (fps < 38) {
+      else sampleFrames++;
+      const elapsed = now - sampleStart;
+      // Check against this tier's own target, so a stable 30 Hz stays at 30 Hz.
+      if (elapsed >= 1500) {
+        if (sampleFrames * 1000 / elapsed < tier.dropBelow) {
           quality++;
           setQuality(quality);
           bloom?.dispose();
@@ -239,10 +243,12 @@ export async function mount(
   renderer.render(scene, camera);
   showScene(true);
   setPaused(paused);
-  new ResizeObserver(() => {
+  function resizeIfNeeded() {
     // The first observer notification normally repeats the size used for the first frame.
     if (stage.clientWidth !== width || stage.clientHeight !== height) resize();
-  }).observe(stage);
+  }
+  if (typeof ResizeObserver === 'function') new ResizeObserver(resizeIfNeeded).observe(stage);
+  else window.addEventListener('resize', resizeIfNeeded);
 
   function fingerDistance() {
     const [a, b] = pointers;
@@ -358,11 +364,16 @@ export async function mount(
   });
   canvas.addEventListener('webglcontextrestored', () => {
     lost = false;
+    // Avoid allocating the same expensive post-processing buffers after a loss.
+    bloom?.dispose();
+    bloom = undefined;
+    quality = Math.max(quality, 1);
+    setQuality(quality);
     resize();
     showScene(true);
   });
 
-  if (new URLSearchParams(location.search).get('quality') === 'high') {
+  if (mode === 'high') {
     import('./bloom').then(({ makeBloom }) => {
       if (quality || lost) return;
       bloom = makeBloom(renderer, scene, camera);

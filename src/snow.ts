@@ -1,3 +1,5 @@
+import { tiers } from './quality';
+
 export function makeSnow() {
   const canvas = document.createElement('canvas');
   canvas.className = 'snow';
@@ -51,8 +53,9 @@ export function makeSnow() {
     resize(quality: number, time: number) {
       const w = canvas.clientWidth, h = canvas.clientHeight;
       // The soft snow sprites do not need a full Retina backing store.
-      const scale = Math.min(devicePixelRatio, 1.5, Math.sqrt(1_600_000 / (w * h)));
-      const nextCount = Math.ceil(Math.min(flakes.length, w * h / 1650) * [1, .75, .5][quality]);
+      const tier = tiers[quality];
+      const scale = Math.min(devicePixelRatio, 1.5, Math.sqrt(tier.snowPixels / (w * h)));
+      const nextCount = Math.ceil(Math.min(flakes.length, w * h / 1650) * tier.snow);
       const bounds = stage.getBoundingClientRect();
       const x = bounds.left + bounds.width / 2, y = bounds.top + bounds.height / 2;
       const size = Math.min(bounds.width, bounds.height);
@@ -61,9 +64,10 @@ export function makeSnow() {
       centerX = x;
       centerY = y;
       span = size;
-      front.width = w / 2;
-      front.height = h / 2;
-      near.scale(.5, .5);
+      const foregroundScale = Math.min(.5, scale / 2);
+      front.width = w * foregroundScale;
+      front.height = h * foregroundScale;
+      near.scale(foregroundScale, foregroundScale);
       width = w;
       height = h;
       ratio = scale;
